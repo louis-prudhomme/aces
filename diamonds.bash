@@ -630,6 +630,11 @@ function main() {
                 final_bit_depth="${target_repackaging_bit_depth}"
             else
                 final_bit_depth=$(get_bit_depth "${source_bit_depth}" "${target_max_bit_depth}")
+                if [[ ${final_bit_depth} -gt 24 ]]; then
+                    warn "${input} is a ${source_bit_depth} bits file: few players can read such FLAC files, see --max-bit-depth"
+                elif [[ ${source_bit_depth} -gt 24 ]]; then
+                    warn "${input} is a ${source_bit_depth} bits file: reduced to ${final_bit_depth} bits"
+                fi
             fi
             # sample rate
             sample_rate=$(get_sample_rate "${source_sample_rate}" "${target_max_sample_rate}")
