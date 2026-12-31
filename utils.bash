@@ -238,14 +238,15 @@ function find_music_files () {
     declare -a find_cmd_flags
     MUSIC_FILES=()
 
-    find_cmd_flags=(-type f)
+    find_cmd_flags=(-type f "(")
     for extension in "${ACCEPTED_SOURCE_CONTAINERS[@]}" ; do
         if [[ ${extension} == "${ACCEPTED_SOURCE_CONTAINERS[-1]}" ]] ; then
-            find_cmd_flags+=(-name *."${extension}")
+            find_cmd_flags+=(-name "*.${extension}")
         else
-            find_cmd_flags+=(-name *."${extension}" -o)
+            find_cmd_flags+=(-name "*.${extension}" -o)
         fi
     done
+    find_cmd_flags+=(")")
 
     debug "Find command is \`find '${_source}' ${find_cmd_flags[*]}\`"
     readarray -t MUSIC_FILES < <(find "${_source}" "${find_cmd_flags[@]}")
