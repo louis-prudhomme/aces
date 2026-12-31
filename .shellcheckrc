@@ -1,2 +1,9 @@
+# Follow sourced files, relatively to the script
 external-sources=true
-disable=SC2034
+source-path=SCRIPTDIR
+
+# Enable every optional check, notably:
+#   add-default-case            unhandled statuses in case statements
+#   avoid-nullary-conditions    [[ ${flag} ]], which is true when flag is 0
+# Exceptions must be made inline and justified, not disabled here.
+enable=all
