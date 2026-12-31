@@ -176,9 +176,9 @@ function parse_arguments() {
                 fi
 
                 if [[ ${2} -lt 64000 ]]; then
-                    warn "Bit rates inferior to 64 kb/s can lead to audio distortion ${PROBABLY_MISTAKE}"
+                    log "Bit rates inferior to 64 kb/s can lead to audio distortion ${PROBABLY_MISTAKE}"
                 elif [[ ${2} -gt 510000 ]]; then
-                    warn "Bit rates superior to 510 kb/s are undefined behavior for Opus ${PROBABLY_MISTAKE}"
+                    log "Bit rates superior to 510 kb/s are undefined behavior for Opus ${PROBABLY_MISTAKE}"
                 fi
 
                 target_bit_rate="${2}"
