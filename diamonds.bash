@@ -115,11 +115,11 @@ function parse_arguments() {
                 ;;
             -c | --container)
                 if is_one_of "${2,,}" "${ACCEPTED_TARGET_CONTAINERS[@]}"; then
-                    target_container="${2}"
+                    target_container="${2,,}"
                     readonly target_container
                     shift 2
                 else
-                    err "Unknown codec: ${2}"
+                    err "Unknown container: ${2}"
                     return 2
                 fi
                 ;;
