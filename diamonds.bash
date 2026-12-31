@@ -37,30 +37,32 @@ declare -r -a LOSSLESS_CODECS=("flac" "alac" "dsf" "dst" "wmalossless" "truehd" 
 
 declare -r -A CODEC_NAME_TO_FFMPEG_CODEC_ID=([opus]=libopus [flac]=flac)
 
-HELP_TEXT="Usage ${0} --input <DIRECTORY> --output <DIRECTORY> --codec <CODEC> [OPTIONS]...
+HELP_TEXT="Usage ${0} --input <DIRECTORY> --output <DIRECTORY> [OPTIONS]...
 Parameters:
     -i    --input <DIRECTORY>       Input folder containing the music files.
     -o    --output <DIRECTORY>      Output folder into which music files will be transcoded.
     -c    --container <CONTAINER>   Container to package music files into (must be \"FLAC\" or \"OGG\").
                                     This also determines the codec:
                                         FLAC => flac
-                                        OGG  => opus (& flac when source is a lossy codec)
+                                        OGG  => opus (or flac for lossy sources, with -rls)
+                                    (default: ${DEFAULT_TARGET_CONTAINER}).
     -bd   --max-bit-depth <DEPTH>   Max bit depth. When transcoding to flac from a lossless codec,
                                     the bit depth will be capped to this value.
                                     Must be one of $(printf "%s " "${ACCEPTED_BIT_DEPTHS[@]}")(default: ${DEFAULT_MAX_BIT_DEPTH}).
                                     Has no effect with the OGG container mode.
-    -sr   --max-sample-rate <RATE>  Max sample rate, in Hz. When transcoding to flac from a lossless codec,
-                                    the bit depth will be capped to this value.
-                                    Has no effect with the OGG container mode.
+    -sr   --max-sample-rate <RATE>  Max sample rate, in Hz. When transcoding to flac,
+                                    the sample rate will be capped to this value
+                                    (default: ${DEFAULT_MAX_SAMPLE_RATE}).
+                                    Has no effect when transcoding to opus.
     -br   --bitrate <RATE>          Desired bitrate, in Hz, when transcoding to opus (default: ${DEFAULT_BIT_RATE}).
                                     Has no effect with the FLAC container mode.
     -rly --rpkg-to-lossy            Flag which sets the mode for the repackaging; ie, whether to encode lossy-encoded
                                     files to another lossy codec or not, thereby risking audio loss (default: YES).
     -rls --rpkg-to-lossless         Flag which sets the mode for the repackaging; ie, whether to encode lossy-encoded
                                     files to a lossless codec or not, to avoid audio loss (default: NO).
-    -rbd  --rpkg-bit-depth <DEPTH>  Repackaging bit depth to use when transcoding to flac/OGG from a lossy codec.
-                                    Must be one of $(printf "%s " "${ACCEPTED_BIT_DEPTHS[@]}")(default: ${DEFAULT_MAX_BIT_DEPTH}).
-                                    Has no effect with the FLAC container mode.
+    -rbd  --rpkg-bit-depth <DEPTH>  Repackaging bit depth to use when transcoding to flac from a lossy codec.
+                                    Must be one of $(printf "%s " "${ACCEPTED_BIT_DEPTHS[@]}")(default: ${DEFAULT_REPACKAGING_BIT_DEPTH}).
+                                    Has no effect when transcoding to opus.
     -rbr  --rpkg-bit-rate <RATE>    Repackaging bit rate to use when transcoding to opus/OGG from a lossy codec.
                                     (default: ${DEFAULT_REPACKAGING_BIT_RATE}).
                                     Has no effect with the FLAC container mode."
@@ -151,7 +153,7 @@ function parse_arguments() {
                     return 2
                 fi
                 ;;
-            -sr | --sample-rate)
+            -sr | --max-sample-rate | --sample-rate)
                 if [[ ! "${2}" =~ ^[0-9]+$ ]]; then
                     err "The sample rate parameter only accepts integer values (in Hz)"
                     return 2
@@ -183,7 +185,7 @@ function parse_arguments() {
                 readonly target_bit_rate
                 shift 2
                 ;;
-            -rbr | --rpkg-bitrate)
+            -rbr | --rpkg-bit-rate | --rpkg-bitrate)
                 if [[ ! "${2}" =~ ^[0-9]+$ ]]; then
                     err "The repackaging bitrate parameter only accepts integer values"
                     return 2
@@ -271,14 +273,14 @@ function check_arguments_validity() {
     if [[ -n ${target_max_bit_depth+x} && "${target_container}" == "ogg" ]]; then
         log "The max bit depth parameter is not supported with ${target_container}"
     fi
-    if [[ -n ${target_max_sample_rate+x} && "${target_container}" == "ogg" ]]; then
-        log "The max sample rate parameter is not supported with ${target_container}"
+    if [[ -n ${target_max_sample_rate+x} && "${target_container}" == "ogg" && ${should_avoid_loss} -eq 0 ]]; then
+        log "The max sample rate parameter is not supported with opus"
     fi
     if [[ -n ${target_bit_rate+x} && "${target_container}" == "flac" ]]; then
         log "The bitrate parameter is not supported with ${target_container}"
     fi
-    if [[ -n ${target_repackaging_bit_depth+x} && "${target_container}" == "flac" ]]; then
-        log "The repackaging bit depth parameter is not supported with ${target_container}"
+    if [[ -n ${target_repackaging_bit_depth+x} && "${target_container}" == "ogg" && ${should_avoid_loss} -eq 0 ]]; then
+        log "The repackaging bit depth parameter is not supported with opus"
     fi
 
     # Optional parameters
