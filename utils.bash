@@ -253,6 +253,28 @@ function find_music_files () {
 }
 
 ################################################################################
+# Check whether a value is part of a list.
+# Arguments:
+#   needle!         *string* to search for
+#   values!*        *array* of accepted values
+# Returns:
+#   0               value was found
+#   1               value was not found
+################################################################################
+function is_one_of () {
+    local _needle="${1}"
+    shift
+
+    local _value
+    for _value in "${@}" ; do
+        if [[ ${_value} == "${_needle}" ]] ; then
+            return 0
+        fi
+    done
+    return 1
+}
+
+################################################################################
 # Reserve a path to write to, so that nothing is ever overwritten. Paths are
 # remembered in order to detect collisions during dry runs as well.
 # Arguments:

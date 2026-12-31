@@ -115,17 +115,7 @@ function parse_arguments () {
                 shift 2
                 ;;
             -c | --container)
-                found=0
-                local _tentative
-                _tentative="$(echo "${2}" | tr '[:upper:]' '[:lower:]')"
-
-                for container in "${ACCEPTED_TARGET_CONTAINERS[@]}"; do
-                    if [[ ${container} == "${_tentative}" ]] ; then
-                        found=1
-                    fi
-                done
-
-                if [[ ${found} ]] ; then
+                if is_one_of "${2,,}" "${ACCEPTED_TARGET_CONTAINERS[@]}" ; then
                     target_container="${2}"
                     readonly target_container
                     shift 2
@@ -135,14 +125,7 @@ function parse_arguments () {
                 fi
                 ;;
             -bd | --max-bit-depth)
-                found=0
-                for depth in "${ACCEPTED_BIT_DEPTHS[@]}"; do
-                    if [[ ${depth} == "${2}" ]] ; then
-                        found=1
-                    fi
-                done
-
-                if [[ ${found} ]] ; then
+                if is_one_of "${2}" "${ACCEPTED_BIT_DEPTHS[@]}" ; then
                     target_bit_depth="${2}"
                     readonly target_bit_depth
                     shift 2
@@ -160,14 +143,7 @@ function parse_arguments () {
                 shift 1
                 ;;
             -rbd | --rpkg-bit-depth)
-                found=0
-                for depth in "${ACCEPTED_BIT_DEPTHS[@]}"; do
-                    if [[ ${depth} == "${2}" ]] ; then
-                        found=1
-                    fi
-                done
-
-                if [[ ${found} ]] ; then
+                if is_one_of "${2}" "${ACCEPTED_BIT_DEPTHS[@]}" ; then
                     target_repackaging_bit_depth="${2}"
                     readonly target_repackaging_bit_depth
                     shift 2
