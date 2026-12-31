@@ -28,7 +28,7 @@ for sample in "${SAMPLES[@]}"; do
         continue
     fi
     echo "Downloading ${sample}"
-    if ! curl -sSf -o "${destination}.part" "${BASE_URL}/${sample}"; then
+    if ! curl -sSf --retry 5 --retry-all-errors -o "${destination}.part" "${BASE_URL}/${sample}"; then
         rm -f "${destination}.part"
         exit 1
     fi
