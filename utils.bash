@@ -82,14 +82,14 @@ unset _tool
 
 ################################################################################
 # Checks if a path exists and is a directory. Optionally, creates it or prompts
-# choice to user.
+# choice to user. During dry runs, nothing is created nor prompted.
 # Arguments:
 #   target!         *path* to check
 #   should_prompt?  *flag* whether prompts user for creation
 #                       0: create folder if missing
 #                       1: prompt user for creation
 # Returns:
-#   0               directory was created
+#   0               directory exists, was created, or would be (dry run)
 #   1               invalid user choice during prompt
 #   2               user refused creation
 #   3               path led to a file
@@ -106,6 +106,10 @@ function check_path_exists_and_is_directory() {
     if [[ ! -d ${_target} ]]; then
         if [[ -f ${_target} ]]; then
             return 3
+        fi
+        if [[ ${is_dry_run:-0} -eq 1 ]]; then
+            debug "${_target} would be created"
+            return 0
         fi
         if [[ ${_should_prompt_decision} -eq 0 ]]; then
             mkdir -p "${_target}"
@@ -478,7 +482,9 @@ function check_output_argument() {
     esac
 
     # Folder permissions check
-    if [[ ! -w ${_target} ]]; then
+    if [[ ${is_dry_run:-0} -eq 1 && ! -d ${_target} ]]; then
+        log "Output folder does not exist, it would be created (${_target})"
+    elif [[ ! -w ${_target} ]]; then
         err "Lacking READ permissions on output folder (${_target})"
         return 3
     fi
