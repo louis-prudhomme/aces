@@ -39,7 +39,7 @@ declare -r  -A  AVAILABLE_TAGS=( [ALBUM]=ALBUM [ALBUMARTIST]=ALBUMARTIST [ARTIST
                                 [BARCODE]=BARCODE [BPM]=BPM [BY]=BY [CATALOGID]=CATALOGID                 \
                                 [CATALOGNUMBER]=CATALOGNUMBER [COMPOSER]=COMPOSER [CONDUCTOR]=CONDUCTOR   \
                                 [COPYRIGHT]=COPYRIGHT [COUNTRY]=COUNTRY [CREDITS]=CREDITS                 \
-                                [DATE]=DATE [DESCRIPTION]=DESCRIPTION [DISCNUMBER]=DISCNUMBER             \
+                                [DATE]=DATE [DESCRIPTION]=DESCRIPTION [DISCNUMBER]=DISC                   \
                                 [DISCTOTAL]=DISCTOTAL [ENCODEDBY]=ENCODEDBY [GAIN]=GAIN                   \
                                 [GENRE]=GENRE [GROUPING]=GROUPING [ID]=ID [ISRC]=ISRC                     \
                                 [LABEL]=LABEL [LANGUAGE]=LANGUAGE [LENGTH]=LENGTH [LOCATION]=LOCATION     \
@@ -54,7 +54,7 @@ declare -r  -A  AVAILABLE_TAGS=( [ALBUM]=ALBUM [ALBUMARTIST]=ALBUMARTIST [ARTIST
                                 [WEBSITE]=WEBSITE [WMCOLLECTIONID]=WMCOLLECTIONID [WORK]=WORK             \
                                 [WWW]=WWW [WWWAUDIOFILE]=WWWAUDIOFILE [WWWAUDIOSOURCE]=WWWAUDIOSOURCE     \
                                 # aliases
-                                [DISC]=DISCNUMBER [TRACK]=TRACK [YEAR]=DATE                               \
+                                [DISC]=DISC [TRACK]=TRACK [YEAR]=DATE                                     \
                                 # special tags
                                 [EXTENSION]=extension )
 HELP_TEXT="Usage ${0} --input <DIRECTORY> --output <DIRECTORY> --format <PATTERN> [OPTIONS]...
