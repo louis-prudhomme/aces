@@ -32,8 +32,9 @@ declare -r -i MAX_BIT_RATE=512000
 declare -r BIT_RATE_MULTIPLIER_PER_CHANNELS="2" # can be a float
 declare -r -a ACCEPTED_TARGET_CONTAINERS=("flac" "ogg")
 declare -r -a ACCEPTED_BIT_DEPTHS=("16" "24" "32") # see footnote #4
-declare -r -a LOSSY_CODECS=("mp3" "mp2" "aac" "vorbis" "opus" "ac3" "wma" "libvorbis")
-declare -r -a LOSSLESS_CODECS=("flac" "alac" "dsf" "dst" "wmalossless" "truehd" "als")
+# as named by ffprobe
+declare -r -a LOSSY_CODECS=("mp3" "mp2" "aac" "vorbis" "opus" "ac3" "dts" "wmav1" "wmav2" "wmapro" "wmavoice" "libvorbis")
+declare -r -a LOSSLESS_CODECS=("flac" "alac" "dsd_lsbf" "dsd_lsbf_planar" "dsd_msbf" "dsd_msbf_planar" "dst" "wmalossless" "truehd" "als")
 
 declare -r -A CODEC_NAME_TO_FFMPEG_CODEC_ID=([opus]=libopus [flac]=flac)
 declare -r OPUS_CHANNEL_LAYOUTS="mono|stereo|3.0|quad|5.0|5.1|6.1|7.1"
@@ -560,8 +561,11 @@ function main() {
                 ;;
         esac
 
+        source_profile=$(extract_music_file_data "profile")
         if is_one_of "${source_codec}" "${LOSSLESS_CODECS[@]}"; then
             source_codec_type="lossless"
+        elif [[ ${source_codec} == "dts" && ${source_profile} == "DTS-HD MA"* ]]; then
+            source_codec_type="lossless" # unlike every other DTS profile
         elif is_one_of "${source_codec}" "${LOSSY_CODECS[@]}"; then
             source_codec_type="lossy"
         else

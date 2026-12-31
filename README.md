@@ -35,7 +35,7 @@ Invoke the script with the `input` and `output` parameters (at least). The `cont
 $ ./diamonds.bash --input ~/Musics/To/Transcode --output ~/Musics/Transcoded --container ogg
 ```
 
-**WARNING**: the script stops at the first file it cannot handle. This is notably the case of DSD, DTS and WMA files, which are not supported yet, and of files which crash ffmpeg.
+**WARNING**: the script stops at the first file it cannot handle. This is notably the case of files which crash ffmpeg.
 
 ### Clubs
 

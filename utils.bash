@@ -28,7 +28,7 @@ declare -r FOLDER_FORBIDDEN_CHARS=('{}|\<:>?*"')
 export FOLDER_FORBIDDEN_CHARS
 declare -r FORBIDDEN_EXTRA_CHARS="${FOLDER_FORBIDDEN_CHARS[*]}/"
 export FORBIDDEN_EXTRA_CHARS
-declare -r -a ACCEPTED_SOURCE_CONTAINERS=("flac" "ogg" "dsf" "mp3" "m4a" "opus" "dts" "wma")
+declare -r -a ACCEPTED_SOURCE_CONTAINERS=("flac" "ogg" "dsf" "dff" "mp3" "m4a" "opus" "dts" "wma")
 export ACCEPTED_SOURCE_CONTAINERS
 
 declare -r COMMON_HELP_TEXT="Common parameters:
