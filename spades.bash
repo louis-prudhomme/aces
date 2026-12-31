@@ -91,7 +91,7 @@ function check_input_argument_file() {
 #   0           execution nominal, path leads to a valid file
 #   1           could not parse start time
 #   2           could not parse end time
-#   3           unknown track specifier argument
+#   3           missing track title
 ################################################################################
 declare -i SHIFT
 function parse_track_declaration_argument() {
@@ -131,10 +131,7 @@ function parse_track_declaration_argument() {
                 ((SHIFT += 1))
                 break
                 ;;
-            -*) # Unknown
-                return 3
-                ;;
-            *) # No more options
+            *) # Not part of the track, left to parse_arguments
                 break
                 ;;
         esac
@@ -179,7 +176,7 @@ function parse_arguments() {
                         err "Could not parse track end time"; return 3
                         ;;
                     *)
-                        err "Unknown argument"; return 2
+                        err "Missing track title"; return 2
                         ;;
                 esac
                 shift "${SHIFT}"
