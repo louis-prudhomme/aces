@@ -425,19 +425,16 @@ function get_bit_rate() {
 }
 
 ################################################################################
-# Compute the final sample format from the sample format of the source file and
-# the bit depth we desire.
+# Compute the final sample format from the bit depth we desire.
 # See:
 #   `ffprobe -sample_fmts` for available formats
 # Arguments:
-#   source_fmt!             *string* sample format of the source file
 #   final_bit_depth!        *int* final bit depth of the target file
-#   repackaging_bit_depth!  *int* bit depth to use for repacking
 # Returns:
 #   echoes      the final sample format
 ################################################################################
 function get_sample_fmt() {
-    local _final_bit_depth="${2}"
+    local _final_bit_depth="${1}"
     echo "${BIT_DEPTH_TO_SAMPLE_FMT[${_final_bit_depth}]}"
 }
 
@@ -587,7 +584,7 @@ function main() {
             sample_rate=$(get_sample_rate "${source_sample_rate}" "${target_max_sample_rate}")
             ffmpeg_cmd_flags+=(-ar "${sample_rate}")
             # sample fmt
-            sample_fmt=$(get_sample_fmt "${source_sample_fmt}" "${final_bit_depth}" "${target_repackaging_bit_depth}")
+            sample_fmt=$(get_sample_fmt "${final_bit_depth}")
             ffmpeg_cmd_flags+=(-sample_fmt "${sample_fmt}")
 
             # footnote 4
