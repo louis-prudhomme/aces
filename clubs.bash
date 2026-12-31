@@ -22,42 +22,42 @@ source "${SCRIPT_REAL_PATH}/utils.bash"
 # Globals
 ## Once set, they should be read-only
 ## Parameters
-declare    source
-declare    target
-declare    format
-declare    placeholder
+declare source
+declare target
+declare format
+declare placeholder
 
 # CONSTANTS
 ## taking windows limitations in account, to guarantee maximum portability
-declare -r      REPLACER_MARKER="?"
-declare -r      ADDITION_MARKER="+"
-declare -r      TOKEN_COMPOSITION_OPENER="{"
-declare -r      TOKEN_COMPOSITION_CLOSER="}"
-declare -r      TOKEN_COMPOSITION_CLOSERS="${TOKEN_COMPOSITION_CLOSER}${REPLACER_MARKER}${ADDITION_MARKER}"
-declare -r      DEFAULT_PLACEHOLDER="_"
-declare -r      DEFAULT_FORMAT="{album_artist}/{orig_year?year+ – }{album}/{disc+-}{track?track_number} – {title}.{extension}"
-declare -r  -A  AVAILABLE_TAGS=( [ALBUM]=ALBUM [ALBUMARTIST]=ALBUMARTIST [ARTIST]=ARTIST                  \
-                                [BARCODE]=BARCODE [BPM]=BPM [BY]=BY [CATALOGID]=CATALOGID                 \
-                                [CATALOGNUMBER]=CATALOGNUMBER [COMPOSER]=COMPOSER [CONDUCTOR]=CONDUCTOR   \
-                                [COPYRIGHT]=COPYRIGHT [COUNTRY]=COUNTRY [CREDITS]=CREDITS                 \
-                                [DATE]=DATE [DESCRIPTION]=DESCRIPTION [DISCNUMBER]=DISC                   \
-                                [DISCTOTAL]=DISCTOTAL [ENCODEDBY]=ENCODEDBY [GAIN]=GAIN                   \
-                                [GENRE]=GENRE [GROUPING]=GROUPING [ID]=ID [ISRC]=ISRC                     \
-                                [LABEL]=LABEL [LANGUAGE]=LANGUAGE [LENGTH]=LENGTH [LOCATION]=LOCATION     \
-                                [LYRICS]=LYRICS [MCDI]=MCDI [MEDIA]=MEDIA [MEDIATYPE]=MEDIATYPE           \
-                                [NORM]=NORM [ORGANIZATION]=ORGANIZATION [ORIGYEAR]=ORIGYEAR               \
-                                [PEAK]=PEAK [PERFORMER]=PERFORMER [PGAP]=PGAP [PMEDIA]=PMEDIA             \
-                                [PROVIDER]=PROVIDER [PUBLISHER]=PUBLISHER [RELEASECOUNTRY]=RELEASECOUNTRY \
-                                [SMPB]=SMPB [STYLE]=STYLE [TBPM]=TBPM [TITLE]=TITLE [TLEN]=TLEN           \
-                                [TMED]=TMED [TOOL]=TOOL [TOTALDISCS]=TOTALDISCS [TOTALTRACKS]=TOTALTRACKS \
-                                [TRACKNUMBER]=TRACKNUMBER [TRACKTOTAL]=TRACKTOTAL                         \
-                                [TSRC]=TSRC [TYPE]=TYPE [UPC]=UPC [UPLOADER]=UPLOADER [URL]=URL           \
-                                [WEBSITE]=WEBSITE [WMCOLLECTIONID]=WMCOLLECTIONID [WORK]=WORK             \
-                                [WWW]=WWW [WWWAUDIOFILE]=WWWAUDIOFILE [WWWAUDIOSOURCE]=WWWAUDIOSOURCE     \
-                                # aliases
-                                [DISC]=DISC [TRACK]=TRACK [YEAR]=DATE                                     \
-                                # special tags
-                                [EXTENSION]=extension )
+declare -r REPLACER_MARKER="?"
+declare -r ADDITION_MARKER="+"
+declare -r TOKEN_COMPOSITION_OPENER="{"
+declare -r TOKEN_COMPOSITION_CLOSER="}"
+declare -r TOKEN_COMPOSITION_CLOSERS="${TOKEN_COMPOSITION_CLOSER}${REPLACER_MARKER}${ADDITION_MARKER}"
+declare -r DEFAULT_PLACEHOLDER="_"
+declare -r DEFAULT_FORMAT="{album_artist}/{orig_year?year+ – }{album}/{disc+-}{track?track_number} – {title}.{extension}"
+declare -r -A AVAILABLE_TAGS=([ALBUM]=ALBUM [ALBUMARTIST]=ALBUMARTIST [ARTIST]=ARTIST
+    [BARCODE]=BARCODE [BPM]=BPM [BY]=BY [CATALOGID]=CATALOGID
+    [CATALOGNUMBER]=CATALOGNUMBER [COMPOSER]=COMPOSER [CONDUCTOR]=CONDUCTOR
+    [COPYRIGHT]=COPYRIGHT [COUNTRY]=COUNTRY [CREDITS]=CREDITS
+    [DATE]=DATE [DESCRIPTION]=DESCRIPTION [DISCNUMBER]=DISC
+    [DISCTOTAL]=DISCTOTAL [ENCODEDBY]=ENCODEDBY [GAIN]=GAIN
+    [GENRE]=GENRE [GROUPING]=GROUPING [ID]=ID [ISRC]=ISRC
+    [LABEL]=LABEL [LANGUAGE]=LANGUAGE [LENGTH]=LENGTH [LOCATION]=LOCATION
+    [LYRICS]=LYRICS [MCDI]=MCDI [MEDIA]=MEDIA [MEDIATYPE]=MEDIATYPE
+    [NORM]=NORM [ORGANIZATION]=ORGANIZATION [ORIGYEAR]=ORIGYEAR
+    [PEAK]=PEAK [PERFORMER]=PERFORMER [PGAP]=PGAP [PMEDIA]=PMEDIA
+    [PROVIDER]=PROVIDER [PUBLISHER]=PUBLISHER [RELEASECOUNTRY]=RELEASECOUNTRY
+    [SMPB]=SMPB [STYLE]=STYLE [TBPM]=TBPM [TITLE]=TITLE [TLEN]=TLEN
+    [TMED]=TMED [TOOL]=TOOL [TOTALDISCS]=TOTALDISCS [TOTALTRACKS]=TOTALTRACKS
+    [TRACKNUMBER]=TRACKNUMBER [TRACKTOTAL]=TRACKTOTAL
+    [TSRC]=TSRC [TYPE]=TYPE [UPC]=UPC [UPLOADER]=UPLOADER [URL]=URL
+    [WEBSITE]=WEBSITE [WMCOLLECTIONID]=WMCOLLECTIONID [WORK]=WORK
+    [WWW]=WWW [WWWAUDIOFILE]=WWWAUDIOFILE [WWWAUDIOSOURCE]=WWWAUDIOSOURCE
+    # aliases
+    [DISC]=DISC [TRACK]=TRACK [YEAR]=DATE
+    # special tags
+    [EXTENSION]=extension)
 HELP_TEXT="Usage ${0} --input <DIRECTORY> --output <DIRECTORY> --format <PATTERN> [OPTIONS]...
 Parameters:
     -i  --input <DIRECTORY>         Input folder, containing the music files
@@ -78,12 +78,12 @@ readonly HELP_TEXT
 #   0               valid key (not amongst AVAILABLE_TAGS)
 #   1               invalid key
 ################################################################################
-function get_tag_from_formatter () {
+function get_tag_from_formatter() {
     local _raw="${1}"
     local _formatted="${_raw/_/}"
     local _formatted="${_formatted^^}"
 
-    if [[ -n ${AVAILABLE_TAGS[${_formatted}]+x} ]] ; then
+    if [[ -n ${AVAILABLE_TAGS[${_formatted}]+x} ]]; then
         echo "${AVAILABLE_TAGS[${_formatted}]}"
         return 0
     fi
@@ -101,7 +101,7 @@ function get_tag_from_formatter () {
 #   1               invalid format
 #   2               invalid tag
 ################################################################################
-function build_file_name () {
+function build_file_name() {
     # vars
     local _raw
     local _tokens=()
@@ -109,97 +109,99 @@ function build_file_name () {
     local _should_zap_till_closer=0
     local _should_pile_on_till_closer=0
 
-    while read -r -n 1 _latest ; do
-        if [[ -z ${_latest+x} ]] ; then
+    while read -r -n 1 _latest; do
+        if [[ -z ${_latest+x} ]]; then
             continue
         fi
         # if an addendum marker was encountered before,
         # ignore new tokens until a strict closure marker
-        if [[ ${_should_zap_till_closer} -eq 1 ]] ; then
-            if [[ ${_latest} == "${TOKEN_COMPOSITION_CLOSER}" ]] ; then
+        if [[ ${_should_zap_till_closer} -eq 1 ]]; then
+            if [[ ${_latest} == "${TOKEN_COMPOSITION_CLOSER}" ]]; then
                 _should_zap_till_closer=0
             fi
             continue
         fi
         # if a replacer marker was encountered before,
         # pile all the new tokens until any closure marker
-        if [[ ${_should_pile_on_till_closer} -eq 1 ]] ; then
-            if [[ ${_latest} =~ [${TOKEN_COMPOSITION_CLOSERS}] ]] ; then
+        if [[ ${_should_pile_on_till_closer} -eq 1 ]]; then
+            if [[ ${_latest} =~ [${TOKEN_COMPOSITION_CLOSERS}] ]]; then
                 _should_pile_on_till_closer=0
 
                 # stop handling closure, zap until it ends
-                if [[ ${_latest} != "${TOKEN_COMPOSITION_CLOSER}" ]] ; then
+                if [[ ${_latest} != "${TOKEN_COMPOSITION_CLOSER}" ]]; then
                     _should_zap_till_closer=1
                 fi
             else
-                _tokens+=( "${_latest}" )
+                _tokens+=("${_latest}")
             fi
             continue
         fi
-        
+
         # currently not composing a token
-        if [[ -z ${_aggregated+x} ]] ; then
-            if [[ ${_latest} == "${TOKEN_COMPOSITION_CLOSERS}" ]] ; then
+        if [[ -z ${_aggregated+x} ]]; then
+            if [[ ${_latest} == "${TOKEN_COMPOSITION_CLOSERS}" ]]; then
                 return 1
-            elif [[ ${_latest} == "${TOKEN_COMPOSITION_OPENER}" ]] ; then
+            elif [[ ${_latest} == "${TOKEN_COMPOSITION_OPENER}" ]]; then
                 _aggregated=""
             else
-                _tokens+=( "${_latest}" )
+                _tokens+=("${_latest}")
             fi
         # currently composing a token
         else
-            if [[ ${_latest} =~ [${TOKEN_COMPOSITION_CLOSERS}] ]] ; then
-                if [[ -z ${_aggregated+x} \
-                   || ${_latest} == "${TOKEN_COMPOSITION_OPENER}" ]] ; then
+            if [[ ${_latest} =~ [${TOKEN_COMPOSITION_CLOSERS}] ]]; then
+                if [[ -z ${_aggregated+x}
+                    || ${_latest} == "${TOKEN_COMPOSITION_OPENER}" ]]; then
                     return 1
                 fi
-                
+
                 _token=$(get_tag_from_formatter "${_aggregated}")
                 case "${?}" in
-                    0 ) ;;
-                    * ) err "Wrong token ${_aggregated}"; return 2;;
+                    0) ;;
+                    *)
+                        err "Wrong token ${_aggregated}"; return 2
+                        ;;
                 esac
-                
+
                 unset _aggregated
                 _raw="$(extract_music_file_data "${_token}")"
 
                 case "${?}" in
-                    0 ) # if value found, stop handling closure
+                    0) # if value found, stop handling closure
                         debug "Extracted '${_raw}' with ${_token}"
-                        _tokens+=( "$(sanitize_path "${_raw}")" )
-                        
+                        _tokens+=("$(sanitize_path "${_raw}")")
+
                         case "${_latest}" in
-                            "${ADDITION_MARKER}" )
+                            "${ADDITION_MARKER}")
                                 debug "Addendum detected, stockpiling next characters"
                                 _should_pile_on_till_closer=1
                                 ;;
-                            "${REPLACER_MARKER}" )
+                            "${REPLACER_MARKER}")
                                 debug "Replacer detected but a value was present"
-                                _should_zap_till_closer=1 
+                                _should_zap_till_closer=1
                                 ;;
-                            * ) # closer, nothing left to handle
+                            *) # closer, nothing left to handle
                                 ;;
                         esac
                         ;;
-                    * ) # if tag comes up empty, check if a replacer is available
+                    *) # if tag comes up empty, check if a replacer is available
                         # or insert the placeholder character
                         debug "Key ${_token} not found"
                         case "${_latest}" in
-                            "${ADDITION_MARKER}" )
+                            "${ADDITION_MARKER}")
                                 debug "Addendum detected, but no base value was present"
-                                _should_zap_till_closer=1 
+                                _should_zap_till_closer=1
                                 ;;
-                            "${REPLACER_MARKER}" )
+                            "${REPLACER_MARKER}")
                                 debug "Replacer detected, analyzing next token"
                                 _aggregated=""
                                 ;;
-                            * ) # closer, no alternative
-                                _tokens+=( "${placeholder}" )
+                            *) # closer, no alternative
+                                _tokens+=("${placeholder}")
                                 ;;
                         esac
                         ;;
                 esac
-                
+
                 unset _raw
             else
                 _aggregated="${_aggregated}${_latest}"
@@ -227,10 +229,10 @@ function build_file_name () {
 #   2                   Bad option
 #   10                  Help displayed
 ################################################################################
-function parse_arguments () {
+function parse_arguments() {
     debug "Parsing arguments"
-    
-    while : ; do
+
+    while :; do
         case "${1}" in
             -i | --input)
                 # not readonly because of subsequent formatting
@@ -258,13 +260,15 @@ function parse_arguments () {
             -*) # Unknown
                 parse_common_arguments "${@}"
                 case "${?}" in
-                    0 ) debug "Parsed common argument ${1}"; shift "${SHIFT}" ;;
-                    2 ) break     ;;
+                    0)
+                        debug "Parsed common argument ${1}"; shift "${SHIFT}"
+                        ;;
+                    2) break ;;
                     10) return 10 ;;
-                    * ) return 1  ;;
+                    *) return 1 ;;
                 esac
                 ;;
-            *)  # No more options
+            *) # No more options
                 break
                 ;;
         esac
@@ -285,27 +289,27 @@ function parse_arguments () {
 #   2                   missing parameter
 #   3                   external issue (permissions, path exists as file...)
 ################################################################################
-function check_arguments_validity () {
+function check_arguments_validity() {
     check_input_argument "${source}"
     case "${?}" in
         0) ;;
-        *) return ${?}
+        *) return ${?} ;;
     esac
     readonly source
 
     check_output_argument "${target}"
     case "${?}" in
         0) ;;
-        *) return ${?}
+        *) return ${?} ;;
     esac
     readonly target
 
     # Optional parameters
-    if [[ -z ${format+x} ]] ; then
+    if [[ -z ${format+x} ]]; then
         format="${DEFAULT_FORMAT}"
         readonly format
     fi
-    if [[ -z ${placeholder+x} ]] ; then
+    if [[ -z ${placeholder+x} ]]; then
         placeholder="${DEFAULT_PLACEHOLDER}"
         readonly placeholder
     fi
@@ -335,23 +339,23 @@ function check_arguments_validity () {
 #   4                   could not build file name
 #   5                   some files were skipped
 ################################################################################
-function main () {
+function main() {
     find_music_files "${source}"
     declare -r -i music_files_count=${#MUSIC_FILES[@]}
     debug "${music_files_count} files found"
 
-    if [[ ${#music_files_count} -eq 0 ]] ; then
+    if [[ ${#music_files_count} -eq 0 ]]; then
         return 1
     fi
 
     music_files_handled_count=0
     music_files_skipped_count=0
     # Heavy lifting
-    for input in "${MUSIC_FILES[@]}" ; do
+    for input in "${MUSIC_FILES[@]}"; do
         debug "Probing ${input}"
 
         # Analyze existing music file
-        ffprobe_music_file "${input}" 1 # into RAW_MUSIC_FILE_STREAM
+        ffprobe_music_file "${input}" 1                        # into RAW_MUSIC_FILE_STREAM
         music_data_to_dictionary "${RAW_MUSIC_FILE_STREAM[@]}" # into DICTIONARY
         case "${?}" in
             0) ;;
@@ -365,8 +369,10 @@ function main () {
         # Compute file name and destination
         destination=$(build_file_name)
         case "${?}" in
-            0 ) ;;
-            * ) err "Failed to build file name"; return 4 ;;
+            0) ;;
+            *)
+                err "Failed to build file name"; return 4
+                ;;
         esac
         destination="${target}/${destination}"
         log "Filename built: ${destination}"
@@ -374,27 +380,33 @@ function main () {
         # Check destination is valid
         check_path_exists_and_is_directory "$(dirname "${destination}")"
         case "${?}" in
-            0 ) ;;
-            3 ) err "Path exists but is a file rather than directory"; return 2 ;;
-            4 ) err "Destination path contains forbidden characters";  return 2 ;;
-            * ) err "Unrecognized error";                              return 2 ;;
+            0) ;;
+            3)
+                err "Path exists but is a file rather than directory"; return 2
+                ;;
+            4)
+                err "Destination path contains forbidden characters"; return 2
+                ;;
+            *)
+                err "Unrecognized error"; return 2
+                ;;
         esac
 
         # Move or copy file to destination
-        if ! claim_destination "${destination}" ; then
+        if ! claim_destination "${destination}"; then
             err "Skipped ${input}: ${destination} already exists"
-            (( music_files_skipped_count+=1 ))
-        elif [[ ${is_dry_run:?} -eq 0 ]] && ! transfer_file "${input}" "${destination}" ; then
+            ((music_files_skipped_count += 1))
+        elif [[ ${is_dry_run:?} -eq 0 ]] && ! transfer_file "${input}" "${destination}"; then
             err "Skipped ${input}: could not write ${destination}"
-            (( music_files_skipped_count+=1 ))
+            ((music_files_skipped_count += 1))
         else
             debug "Transferred ${input} to ${destination}"
             log "Done !"
         fi
 
         # Stats
-        (( music_files_handled_count+=1 ))
-        ratio=$(( (100 * music_files_handled_count) / music_files_count ))
+        ((music_files_handled_count += 1))
+        ratio=$(((100 * music_files_handled_count) / music_files_count))
         log "Handled ${ratio}% of all files (${music_files_handled_count}/${music_files_count})"
 
         unset ratio
@@ -403,7 +415,7 @@ function main () {
         unset raw_stream_data
     done
 
-    if [[ ${music_files_skipped_count} -gt 0 ]] ; then
+    if [[ ${music_files_skipped_count} -gt 0 ]]; then
         err "${music_files_skipped_count} out of ${music_files_count} files were skipped and left untouched"
         return 5
     fi
@@ -414,30 +426,59 @@ function main () {
 # Core
 parse_arguments "${@}"
 case "${?}" in
-    0 ) ;;
-    1 ) err "Unrecognized argument";    exit 1;;
-    2 ) err "Bad argument";             exit 1;;
-    10) debug "Help was displayed";     exit 0;;
-    * ) err "Unrecognized error";       exit 255 ;;
+    0) ;;
+    1)
+        err "Unrecognized argument"; exit 1
+        ;;
+    2)
+        err "Bad argument"; exit 1
+        ;;
+    10)
+        debug "Help was displayed"; exit 0
+        ;;
+    *)
+        err "Unrecognized error"; exit 255
+        ;;
 esac
 
 check_common_arguments
 check_arguments_validity
 case "${?}" in
-    0 ) ;;
-    1 ) err "User input issue (wrong parameter, refusal...)";                           exit 1;;
-    2 ) err "Missing parameter"; display_help;                                          exit 1;;
-    3 ) err "External dysfunction (wrong permissions, path exists but is a file...)";   exit 2;;
-    * ) err "Unrecognized error";                                                       exit 255;;
+    0) ;;
+    1)
+        err "User input issue (wrong parameter, refusal...)"; exit 1
+        ;;
+    2)
+        err "Missing parameter"
+        display_help; exit 1
+        ;;
+    3)
+        err "External dysfunction (wrong permissions, path exists but is a file...)"; exit 2
+        ;;
+    *)
+        err "Unrecognized error"; exit 255
+        ;;
 esac
 
 main
 case "${?}" in
-    0 ) ;;
-    1 ) err "No files in source";               exit 0;;
-    2 ) err "Cannot write to destination";      exit 2;;
-    3 ) err "Cannot parse source file data";    exit 3;;
-    4 ) err "Builder-related error";            exit 4;;
-    5 ) err "Some files were skipped";          exit 5;;
-    * ) err "Unrecognized error";               exit 255 ;;
+    0) ;;
+    1)
+        err "No files in source"; exit 0
+        ;;
+    2)
+        err "Cannot write to destination"; exit 2
+        ;;
+    3)
+        err "Cannot parse source file data"; exit 3
+        ;;
+    4)
+        err "Builder-related error"; exit 4
+        ;;
+    5)
+        err "Some files were skipped"; exit 5
+        ;;
+    *)
+        err "Unrecognized error"; exit 255
+        ;;
 esac

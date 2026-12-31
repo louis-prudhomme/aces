@@ -18,24 +18,24 @@ SCRIPT_REAL_PATH=$(dirname "${0}")
 readonly SCRIPT_REAL_PATH
 source "${SCRIPT_REAL_PATH}/utils.bash"
 
-declare -r    PROBABLY_MISTAKE="; while this might be intended, be advised this is likely a mistake"
+declare -r PROBABLY_MISTAKE="; while this might be intended, be advised this is likely a mistake"
 
-declare -r    DEFAULT_MAX_SAMPLE_RATE=48000
-declare -r    DEFAULT_BIT_RATE=128000
-declare -r    DEFAULT_MAX_BIT_DEPTH=32
-declare -r    DEFAULT_REPACKAGING_BIT_DEPTH=16
-declare -r    DEFAULT_REPACKAGING_BIT_RATE=128000
-declare -r    DEFAULT_TARGET_CONTAINER="ogg"
+declare -r DEFAULT_MAX_SAMPLE_RATE=48000
+declare -r DEFAULT_BIT_RATE=128000
+declare -r DEFAULT_MAX_BIT_DEPTH=32
+declare -r DEFAULT_REPACKAGING_BIT_DEPTH=16
+declare -r DEFAULT_REPACKAGING_BIT_RATE=128000
+declare -r DEFAULT_TARGET_CONTAINER="ogg"
 declare -r -i DEFAULT_SHOULD_AVOID_LOSS=0
 
 declare -r -i MAX_BIT_RATE=512000
-declare -r    BIT_RATE_MULTIPLIER_PER_CHANNELS="2" # can be a float
+declare -r BIT_RATE_MULTIPLIER_PER_CHANNELS="2" # can be a float
 declare -r -a ACCEPTED_TARGET_CONTAINERS=("flac" "ogg")
 declare -r -a ACCEPTED_BIT_DEPTHS=("8" "16" "24" "32" "64")
 declare -r -a LOSSY_CODECS=("mp3" "mp2" "aac" "vorbis" "opus" "ac3" "wma" "libvorbis")
 declare -r -a LOSSLESS_CODECS=("flac" "alac" "dsf" "dst" "wmalossless" "truehd" "als")
-declare -r -A BIT_DEPTH_TO_SAMPLE_FMT=( [16]=s16 [32]=s32 [64]=s64 )
-declare -r -A CODEC_NAME_TO_FFMPEG_CODEC_ID=( [opus]=libopus [flac]=flac )
+declare -r -A BIT_DEPTH_TO_SAMPLE_FMT=([16]=s16 [32]=s32 [64]=s64)
+declare -r -A CODEC_NAME_TO_FFMPEG_CODEC_ID=([opus]=libopus [flac]=flac)
 
 HELP_TEXT="Usage ${0} --input <DIRECTORY> --output <DIRECTORY> --codec <CODEC> [OPTIONS]...
 Parameters:
@@ -68,9 +68,9 @@ readonly HELP_TEXT
 
 # Globals
 ## Once set, they should be read-only
-declare    source
-declare    target
-declare    target_container
+declare source
+declare target
+declare target_container
 declare -i target_max_bit_depth
 declare -i target_max_sample_rate
 declare -i target_bit_rate
@@ -100,9 +100,9 @@ declare -i target_repackaging_bit_rate
 #   2                       Bad option
 #   10                      Help displayed
 ################################################################################
-function parse_arguments () {
+function parse_arguments() {
     debug "Parsing arguments"
-    while : ; do
+    while :; do
         case "${1:---}" in
             -i | --input)
                 # not readonly because of subsequent formatting
@@ -114,7 +114,7 @@ function parse_arguments () {
                 shift 2
                 ;;
             -c | --container)
-                if is_one_of "${2,,}" "${ACCEPTED_TARGET_CONTAINERS[@]}" ; then
+                if is_one_of "${2,,}" "${ACCEPTED_TARGET_CONTAINERS[@]}"; then
                     target_container="${2}"
                     readonly target_container
                     shift 2
@@ -124,7 +124,7 @@ function parse_arguments () {
                 fi
                 ;;
             -bd | --max-bit-depth)
-                if is_one_of "${2}" "${ACCEPTED_BIT_DEPTHS[@]}" ; then
+                if is_one_of "${2}" "${ACCEPTED_BIT_DEPTHS[@]}"; then
                     target_bit_depth="${2}"
                     readonly target_bit_depth
                     shift 2
@@ -142,7 +142,7 @@ function parse_arguments () {
                 shift 1
                 ;;
             -rbd | --rpkg-bit-depth)
-                if is_one_of "${2}" "${ACCEPTED_BIT_DEPTHS[@]}" ; then
+                if is_one_of "${2}" "${ACCEPTED_BIT_DEPTHS[@]}"; then
                     target_repackaging_bit_depth="${2}"
                     readonly target_repackaging_bit_depth
                     shift 2
@@ -152,14 +152,14 @@ function parse_arguments () {
                 fi
                 ;;
             -sr | --sample-rate)
-                if [[ ! "${2}" =~ ^[0-9]+$ ]] ; then
+                if [[ ! "${2}" =~ ^[0-9]+$ ]]; then
                     err "The sample rate parameter only accepts integer values (in Hz)"
                     return 2
                 fi
 
-                if [[ ${2} -lt 44100 ]] ; then
+                if [[ ${2} -lt 44100 ]]; then
                     log "Sample rate parameter inferior to 44.1 kHz can lead to information loss ${PROBABLY_MISTAKE}"
-                elif [[ ${2} -gt 48000 ]] ; then
+                elif [[ ${2} -gt 48000 ]]; then
                     log "Sample rate parameter superior to 48 kHz will not be read be many services (ex: Sonos) ${PROBABLY_MISTAKE}"
                 fi
 
@@ -168,14 +168,14 @@ function parse_arguments () {
                 shift 2
                 ;;
             -br | --bitrate)
-                if [[ ! "${2}" =~ ^[0-9]+$ ]] ; then
+                if [[ ! "${2}" =~ ^[0-9]+$ ]]; then
                     err "The bitrate parameter only accepts integer values"
                     return 2
                 fi
 
-                if [[ ${2} -lt 64000 ]] ; then
+                if [[ ${2} -lt 64000 ]]; then
                     warn "Bit rates inferior to 64 kb/s can lead to audio distortion ${PROBABLY_MISTAKE}"
-                elif [[ ${2} -gt 510000 ]] ; then
+                elif [[ ${2} -gt 510000 ]]; then
                     warn "Bit rates superior to 510 kb/s are undefined behavior for Opus ${PROBABLY_MISTAKE}"
                 fi
 
@@ -184,14 +184,14 @@ function parse_arguments () {
                 shift 2
                 ;;
             -rbr | --rpkg-bitrate)
-                if [[ ! "${2}" =~ ^[0-9]+$ ]] ; then
+                if [[ ! "${2}" =~ ^[0-9]+$ ]]; then
                     err "The repackaging bitrate parameter only accepts integer values"
                     return 2
                 fi
 
-                if [[ ${2} -lt 64000 ]] ; then
+                if [[ ${2} -lt 64000 ]]; then
                     log "Bit rates inferior to 64 kb/s can lead to audio distortion ${PROBABLY_MISTAKE}"
-                elif [[ ${2} -gt 510000 ]] ; then
+                elif [[ ${2} -gt 510000 ]]; then
                     log "Bit rates superior to 510 kb/s are undefined behavior for Opus ${PROBABLY_MISTAKE}"
                 fi
 
@@ -205,13 +205,15 @@ function parse_arguments () {
             -*) # Unknown
                 parse_common_arguments "${@}"
                 case "${?}" in
-                    0 ) debug "Parsed common argument ${1}"; shift "${SHIFT}" ;;
-                    2 ) break     ;;
+                    0)
+                        debug "Parsed common argument ${1}"; shift "${SHIFT}"
+                        ;;
+                    2) break ;;
                     10) return 10 ;;
-                    * ) return 1  ;;
+                    *) return 1 ;;
                 esac
                 ;;
-            *)  # No more options
+            *) # No more options
                 break
                 ;;
         esac
@@ -238,9 +240,9 @@ function parse_arguments () {
 #   2                   missing parameter
 #   3                   external issue (permissions, path exists as file...)
 ################################################################################
-function check_arguments_validity () {
+function check_arguments_validity() {
     # Mandatory arguments check
-    if [[ -z ${target_container+x} ]] ; then
+    if [[ -z ${target_container+x} ]]; then
         target_container="${DEFAULT_TARGET_CONTAINER}"
         readonly target_container
     fi
@@ -248,59 +250,59 @@ function check_arguments_validity () {
     check_input_argument "${source}"
     case "${?}" in
         0) ;;
-        *) return ${?}
+        *) return ${?} ;;
     esac
     readonly source
 
     check_output_argument "${target}"
     case "${?}" in
         0) ;;
-        *) return ${?}
+        *) return ${?} ;;
     esac
     readonly target
 
-    if [[ -z ${should_avoid_loss+x} ]] ; then
+    if [[ -z ${should_avoid_loss+x} ]]; then
         should_avoid_loss="${DEFAULT_SHOULD_AVOID_LOSS}"
     fi
     debug "Should avoid losses: ${should_avoid_loss}"
     readonly should_avoid_loss
 
     # Incompatibilities
-    if [[ -n ${target_max_bit_depth+x} && "${target_container}" == "ogg" ]] ; then
+    if [[ -n ${target_max_bit_depth+x} && "${target_container}" == "ogg" ]]; then
         log "The max bit depth parameter is not supported with ${target_container}"
     fi
-    if [[ -n ${target_max_sample_rate+x} && "${target_container}" == "ogg" ]] ; then
+    if [[ -n ${target_max_sample_rate+x} && "${target_container}" == "ogg" ]]; then
         log "The max sample rate parameter is not supported with ${target_container}"
     fi
-    if [[ -n ${target_bit_rate+x} && "${target_container}" == "flac" ]] ; then
+    if [[ -n ${target_bit_rate+x} && "${target_container}" == "flac" ]]; then
         log "The bitrate parameter is not supported with ${target_container}"
     fi
-    if [[ -n ${target_repackaging_bit_depth+x} && "${target_container}" == "flac" ]] ; then
+    if [[ -n ${target_repackaging_bit_depth+x} && "${target_container}" == "flac" ]]; then
         log "The repackaging bit depth parameter is not supported with ${target_container}"
     fi
 
     # Optional parameters
-    if [[ -z ${target_max_bit_depth+x} ]] ; then
+    if [[ -z ${target_max_bit_depth+x} ]]; then
         target_max_bit_depth="${DEFAULT_MAX_BIT_DEPTH}"
         readonly target_max_bit_depth
     fi
-    if [[ -z ${target_max_sample_rate+x} ]] ; then
+    if [[ -z ${target_max_sample_rate+x} ]]; then
         target_max_sample_rate="${DEFAULT_MAX_SAMPLE_RATE}"
         readonly target_max_sample_rate
     fi
     debug "Target max bit depth: ${target_max_bit_depth}"
     debug "Target max sample rate: ${target_max_sample_rate}"
 
-    if [[ -z ${target_bit_rate+x} ]] ; then
+    if [[ -z ${target_bit_rate+x} ]]; then
         target_bit_rate="${DEFAULT_BIT_RATE}"
         readonly target_bit_rate
     fi
 
-    if [[ -z ${target_repackaging_bit_depth+x} ]] ; then
+    if [[ -z ${target_repackaging_bit_depth+x} ]]; then
         target_repackaging_bit_depth="${DEFAULT_REPACKAGING_BIT_DEPTH}"
         readonly target_repackaging_bit_depth
     fi
-    if [[ -z ${target_repackaging_bit_rate+x} ]] ; then
+    if [[ -z ${target_repackaging_bit_rate+x} ]]; then
         debug "zobk"
         target_repackaging_bit_rate="${DEFAULT_REPACKAGING_BIT_RATE}"
         readonly target_repackaging_bit_rate
@@ -320,22 +322,22 @@ function check_arguments_validity () {
 # Returns:
 #   echoes      the final sample rate
 ################################################################################
-function get_target_encoder () {
+function get_target_encoder() {
     local _source_codec_type="${1}"
     local _target_container="${2}"
     local _should_avoid_loss="${3}"
 
-    if [[ ${_source_codec_type} == "lossy" && ${_target_container} == "ogg" ]] ; then
-        if [[ ${_should_avoid_loss} -eq 1 ]] ; then
+    if [[ ${_source_codec_type} == "lossy" && ${_target_container} == "ogg" ]]; then
+        if [[ ${_should_avoid_loss} -eq 1 ]]; then
             echo "flac"
         else
             echo "opus"
         fi
-    elif [[ ${_source_codec_type} == "lossless" && ${_target_container} == "ogg" ]] ; then
+    elif [[ ${_source_codec_type} == "lossless" && ${_target_container} == "ogg" ]]; then
         echo "opus"
-    elif [[ ${_source_codec_type} == "lossy" && ${_target_container} == "flac" ]] ; then
+    elif [[ ${_source_codec_type} == "lossy" && ${_target_container} == "flac" ]]; then
         echo "flac"
-    elif [[ ${_source_codec_type} == "lossless" && ${_target_container} == "flac" ]] ; then
+    elif [[ ${_source_codec_type} == "lossless" && ${_target_container} == "flac" ]]; then
         echo "flac"
     fi
 }
@@ -350,14 +352,14 @@ function get_target_encoder () {
 # Returns:
 #   echoes      the final sample rate
 ################################################################################
-function get_sample_rate () {
+function get_sample_rate() {
     local _source="${1}"
     local _target="${2}"
 
-    if [[ -z ${source+x} ]] ; then
+    if [[ -z ${source+x} ]]; then
         echo "${target}"
     else
-        if [[ ${_source} -gt ${_target} ]] ; then
+        if [[ ${_source} -gt ${_target} ]]; then
             echo "${_target}"
         else
             echo "${_source}"
@@ -373,14 +375,14 @@ function get_sample_rate () {
 # Returns:
 #   echoes      the final bit depth
 ################################################################################
-function get_bit_depth () {
+function get_bit_depth() {
     local _source="${1}"
     local _target="${2}"
 
-    if [[ -z ${_source+x} ]] ; then
+    if [[ -z ${_source+x} ]]; then
         echo "${_target}"
     else
-        if [[ ${_source} -gt ${_target} ]] ; then
+        if [[ ${_source} -gt ${_target} ]]; then
             echo "${_target}"
         else
             echo "${_source}"
@@ -396,21 +398,21 @@ function get_bit_depth () {
 # Returns:
 #   echoes      the final bit rate
 ################################################################################
-function get_bit_rate () {
+function get_bit_rate() {
     local _source_encoding_type="${1}"
     local _source_channels="${2}"
     local _tentative_bit_rate
 
-    if [[ ${_source_encoding_type} == "lossy" ]] ; then
+    if [[ ${_source_encoding_type} == "lossy" ]]; then
         _tentative_bit_rate=${target_repackaging_bit_rate}
     else
         _tentative_bit_rate=${target_bit_rate}
     fi
 
-    if [[ ${_source_channels} -gt 1 ]] ; then
+    if [[ ${_source_channels} -gt 1 ]]; then
         _tentative_bit_rate=$(echo "${_tentative_bit_rate}*${BIT_RATE_MULTIPLIER_PER_CHANNELS}" | bc -l)
         _tentative_bit_rate=$(printf "%.0f" "${_tentative_bit_rate}")
-        if [[ ${_tentative_bit_rate} -gt ${MAX_BIT_RATE} ]] ; then
+        if [[ ${_tentative_bit_rate} -gt ${MAX_BIT_RATE} ]]; then
             log "Tried to adjust the bitrate for ${_source_channels} channels: ${_tentative_bit_rate} ;" \
                 "since this is more than the authorized bitrate, setting it to the maximum: ${MAX_BIT_RATE}."
             echo "${MAX_BIT_RATE}"
@@ -434,7 +436,7 @@ function get_bit_rate () {
 # Returns:
 #   echoes      the final sample format
 ################################################################################
-function get_sample_fmt () {
+function get_sample_fmt() {
     local _final_bit_depth="${2}"
     echo "${BIT_DEPTH_TO_SAMPLE_FMT[${_final_bit_depth}]}"
 }
@@ -460,12 +462,12 @@ function get_sample_fmt () {
 #   4                   ffmpeg-related error
 #   5                   some files were skipped
 ################################################################################
-function main () {
+function main() {
     find_music_files "${source}"
     declare -r -i music_files_count=${#MUSIC_FILES[@]}
     debug "${music_files_count} files found"
 
-    if [[ ${music_files_count} -eq 0 ]] ; then
+    if [[ ${music_files_count} -eq 0 ]]; then
         err "No files in ${source}"
         return 1
     fi
@@ -473,7 +475,7 @@ function main () {
     music_files_handled_count=0
     music_files_skipped_count=0
     # Heavy lifting
-    for input in "${MUSIC_FILES[@]}" ; do
+    for input in "${MUSIC_FILES[@]}"; do
         # Compute destination folder
         destination="${input#"${source}"}"
         destination="${target}/${destination#/}"
@@ -484,25 +486,31 @@ function main () {
         partial_destination="${destination%.*}.part.${target_container}"
 
         # a.flac and a.mp3 would both be transcoded to the same file
-        if ! claim_destination "${destination}" ; then
+        if ! claim_destination "${destination}"; then
             err "Skipped ${input}: ${destination} already exists"
-            (( music_files_skipped_count+=1 ))
+            ((music_files_skipped_count += 1))
             continue
         fi
 
         destination_folder="$(dirname "${destination}")"
         check_path_exists_and_is_directory "${destination_folder}"
         case "${?}" in
-            0 ) ;;
-            3 ) err "Path exists but is a file rather than directory"; return 2 ;;
-            4 ) err "Destination path contains forbidden characters";  return 2 ;;
-            * ) err "Unrecognized error";                              return 2 ;;
+            0) ;;
+            3)
+                err "Path exists but is a file rather than directory"; return 2
+                ;;
+            4)
+                err "Destination path contains forbidden characters"; return 2
+                ;;
+            *)
+                err "Unrecognized error"; return 2
+                ;;
         esac
 
         # Analyze existing music file
         debug "Probing ${input}"
 
-        ffprobe_music_file "${input}" # into RAW_MUSIC_FILE_STREAM
+        ffprobe_music_file "${input}"                          # into RAW_MUSIC_FILE_STREAM
         music_data_to_dictionary "${RAW_MUSIC_FILE_STREAM[@]}" # into DICTIONARY
         case "${?}" in
             0) ;;
@@ -515,14 +523,15 @@ function main () {
         source_container="${source##*.}"
         source_codec=$(extract_music_file_data "codec_name")
         case "${?}" in
-            0 ) debug "Source codec is ${source_codec}" ;;
-            * ) err "Cannot parse codec of ${input}"; return 3 ;;
+            0) debug "Source codec is ${source_codec}" ;;
+            *)
+                err "Cannot parse codec of ${input}"; return 3
+                ;;
         esac
 
-
-        if is_one_of "${source_codec}" "${LOSSLESS_CODECS[@]}" ; then
+        if is_one_of "${source_codec}" "${LOSSLESS_CODECS[@]}"; then
             source_codec_type="lossless"
-        elif is_one_of "${source_codec}" "${LOSSY_CODECS[@]}" ; then
+        elif is_one_of "${source_codec}" "${LOSSY_CODECS[@]}"; then
             source_codec_type="lossy"
         else
             err "Codec ${source_codec} could not be profiled."
@@ -533,21 +542,27 @@ function main () {
         # Sample Rate
         source_sample_rate=$(extract_music_file_data "sample_rate")
         case "${?}" in
-            0 ) debug "Source sample rate is ${source_sample_rate} Hz" ;;
-            * ) err "Cannot parse sample rate of ${input}"; return 3 ;;
+            0) debug "Source sample rate is ${source_sample_rate} Hz" ;;
+            *)
+                err "Cannot parse sample rate of ${input}"; return 3
+                ;;
         esac
 
         # For lossless codecs, sample format
-        if [[ ${source_codec_type} == "lossless" ]] ; then
+        if [[ ${source_codec_type} == "lossless" ]]; then
             source_sample_fmt=$(extract_music_file_data "sample_fmt")
             case "${?}" in
-                0 ) debug "Source sample format is ${source_sample_fmt}" ;;
-                * ) err "Cannot parse sample format of ${input}"; return 3 ;;
+                0) debug "Source sample format is ${source_sample_fmt}" ;;
+                *)
+                    err "Cannot parse sample format of ${input}"; return 3
+                    ;;
             esac
             source_bit_depth=$(extract_music_file_data "bits_per_raw_sample")
             case "${?}" in
-                0 ) debug "Source bit depth is ${source_bit_depth}" ;;
-                * ) err "Cannot parse sample format of ${input}"; return 3 ;;
+                0) debug "Source bit depth is ${source_bit_depth}" ;;
+                *)
+                    err "Cannot parse sample format of ${input}"; return 3
+                    ;;
             esac
         fi
 
@@ -555,15 +570,15 @@ function main () {
 
         # Build FFMPEG command
         declare -a ffmpeg_cmd_flags
-        ffmpeg_cmd_flags+=(-v fatal)            # only prompt unrecoverable errors
-        ffmpeg_cmd_flags+=(-y)                  # overwrite leftover partial files
-        ffmpeg_cmd_flags+=(-i "${input}")       # input file
-        ffmpeg_cmd_flags+=(-vn)                 # strip non-audio streams (see footnote #1)
+        ffmpeg_cmd_flags+=(-v fatal)      # only prompt unrecoverable errors
+        ffmpeg_cmd_flags+=(-y)            # overwrite leftover partial files
+        ffmpeg_cmd_flags+=(-i "${input}") # input file
+        ffmpeg_cmd_flags+=(-vn)           # strip non-audio streams (see footnote #1)
         formatted_target_codec=${CODEC_NAME_TO_FFMPEG_CODEC_ID[${target_codec}]}
         ffmpeg_cmd_flags+=(-c:a "${formatted_target_codec}")
 
-        if [[ ${target_codec} == "flac" ]] ; then
-            if [[ ${source_codec_type} == "lossy" ]] ; then
+        if [[ ${target_codec} == "flac" ]]; then
+            if [[ ${source_codec_type} == "lossy" ]]; then
                 final_bit_depth="${target_repackaging_bit_depth}"
             else
                 final_bit_depth=$(get_bit_depth "${source_bit_depth}" "${target_bit_depth}")
@@ -576,10 +591,10 @@ function main () {
             ffmpeg_cmd_flags+=(-sample_fmt "${sample_fmt}")
 
             # footnote 4
-            if [[ ${final_bit_depth} -eq 24 ]] ; then
+            if [[ ${final_bit_depth} -eq 24 ]]; then
                 ffmpeg_cmd_flags+=(-bits_per_raw_sample 24)
             fi
-        elif [[ ${target_codec} == "opus" ]] ; then
+        elif [[ ${target_codec} == "opus" ]]; then
             source_channels=$(extract_music_file_data "channels")
             final_bit_rate=$(get_bit_rate "${source_codec_type}" "${source_channels}")
             ffmpeg_cmd_flags+=(-b:a "${final_bit_rate}")
@@ -593,22 +608,22 @@ function main () {
         log "Handling ${input}... "
         local is_treated_directly=0
         # if input file similar to output file, copy input to output
-        if [[ ${source_container} == "${target_container}" ]] ; then
-            if [[ ${source_codec} == "flac" && ${target_codec} == "flac" ]] ; then
-                if [[ ${source_sample_fmt} == "${sample_fmt}" && ${source_sample_rate} == "${sample_rate}" ]] ; then
+        if [[ ${source_container} == "${target_container}" ]]; then
+            if [[ ${source_codec} == "flac" && ${target_codec} == "flac" ]]; then
+                if [[ ${source_sample_fmt} == "${sample_fmt}" && ${source_sample_rate} == "${sample_rate}" ]]; then
                     is_treated_directly=1
                     debug "Target file would be (almost) identical to source."
                 fi
-            elif [[ ${source_codec} == "vorbis" || ${source_codec} == "opus" ]] ; then
+            elif [[ ${source_codec} == "vorbis" || ${source_codec} == "opus" ]]; then
                 is_treated_directly=1
             else
                 is_treated_directly=0
             fi
         fi
 
-        if [[ ${is_treated_directly} -eq 1 ]] ; then
-            if [[ ${is_dry_run:?} -eq 0 ]] ; then
-                if ! transfer_file "${input}" "${destination}" ; then
+        if [[ ${is_treated_directly} -eq 1 ]]; then
+            if [[ ${is_dry_run:?} -eq 0 ]]; then
+                if ! transfer_file "${input}" "${destination}"; then
                     err "Could not write ${destination}"
                     return 2
                 fi
@@ -618,18 +633,20 @@ function main () {
             formatted_cmd_parameters=$(printf "%s " "${ffmpeg_cmd_flags[@]}")
             debug "Ffmpeg command is \`ffmpeg ${formatted_cmd_parameters}\`"
 
-            if [[ ${is_dry_run} -eq 0 ]] ; then
-                ffmpeg "${ffmpeg_cmd_flags[@]}" 2>/dev/tty \
+            if [[ ${is_dry_run} -eq 0 ]]; then
+                ffmpeg "${ffmpeg_cmd_flags[@]}" 2> /dev/tty \
                     && mv "${partial_destination}" "${destination}"
             else
                 true # to mock return code
             fi
             case "${?}" in
-                0 ) debug "Transcoded ${input}" ;;
-                * ) rm -f "${partial_destination}"; return 4 ;;
+                0) debug "Transcoded ${input}" ;;
+                *)
+                    rm -f "${partial_destination}"; return 4
+                    ;;
             esac
-            if [[ ${should_move_files} -eq 1 ]] ; then
-                if [[ ${is_dry_run} -eq 0 ]] ; then
+            if [[ ${should_move_files} -eq 1 ]]; then
+                if [[ ${is_dry_run} -eq 0 ]]; then
                     rm "${input}"
                 fi
                 debug "Deleted ${destination}"
@@ -637,8 +654,8 @@ function main () {
         fi
         log "Done !"
 
-        (( music_files_handled_count+=1 ))
-        ratio=$(( (100 * music_files_handled_count) / music_files_count ))
+        ((music_files_handled_count += 1))
+        ratio=$(((100 * music_files_handled_count) / music_files_count))
         log "Handled ${ratio}% of all files (${music_files_handled_count}/${music_files_count})"
 
         unset ratio
@@ -647,7 +664,7 @@ function main () {
         unset ffmpeg_cmd_flags
     done
 
-    if [[ ${music_files_skipped_count} -gt 0 ]] ; then
+    if [[ ${music_files_skipped_count} -gt 0 ]]; then
         err "${music_files_skipped_count} out of ${music_files_count} files were skipped and left untouched"
         return 5
     fi
@@ -658,30 +675,59 @@ function main () {
 # Core
 parse_arguments "${@}"
 case "${?}" in
-    0 ) ;;
-    1 ) err "Unrecognized argument";    exit 1;;
-    2 ) err "Bad argument";             exit 1;;
-    10) debug "Help displayed";         exit 0;;
-    * ) err "Unrecognized error";       exit 255 ;;
+    0) ;;
+    1)
+        err "Unrecognized argument"; exit 1
+        ;;
+    2)
+        err "Bad argument"; exit 1
+        ;;
+    10)
+        debug "Help displayed"; exit 0
+        ;;
+    *)
+        err "Unrecognized error"; exit 255
+        ;;
 esac
 
 check_common_arguments
 check_arguments_validity
 case "${?}" in
-    0 ) ;;
-    1 ) err "User input issue (wrong parameter, refusal...)";                           exit 1;;
-    2 ) err "Missing parameter"; display_help;                                          exit 1;;
-    3 ) err "External dysfunction (wrong permissions, path exists but is a file...)";   exit 2;;
-    * ) err "Unrecognized error";                                                       exit 255;;
+    0) ;;
+    1)
+        err "User input issue (wrong parameter, refusal...)"; exit 1
+        ;;
+    2)
+        err "Missing parameter"
+        display_help; exit 1
+        ;;
+    3)
+        err "External dysfunction (wrong permissions, path exists but is a file...)"; exit 2
+        ;;
+    *)
+        err "Unrecognized error"; exit 255
+        ;;
 esac
 
 main
 case "${?}" in
-    0 ) ;;
-    1 ) err "No files in source";               exit 0;;
-    2 ) err "Cannot write to destination";      exit 2;;
-    3 ) err "Cannot parse source stream data";  exit 3;;
-    4 ) err "Ffmpeg-related error";             exit 4;;
-    5 ) err "Some files were skipped";          exit 5;;
-    * ) err "Unrecognized error";               exit 255 ;;
+    0) ;;
+    1)
+        err "No files in source"; exit 0
+        ;;
+    2)
+        err "Cannot write to destination"; exit 2
+        ;;
+    3)
+        err "Cannot parse source stream data"; exit 3
+        ;;
+    4)
+        err "Ffmpeg-related error"; exit 4
+        ;;
+    5)
+        err "Some files were skipped"; exit 5
+        ;;
+    *)
+        err "Unrecognized error"; exit 255
+        ;;
 esac

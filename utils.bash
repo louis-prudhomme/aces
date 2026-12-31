@@ -7,29 +7,29 @@ set -o pipefail
 IFS=$'\n\t'
 
 # Input parameters
-declare -i  should_move_files
-export      should_move_files
+declare -i should_move_files
+export should_move_files
 
-declare -i  is_dry_run
-export      is_dry_run
+declare -i is_dry_run
+export is_dry_run
 
 # Execution variables
-declare -A  input_stream_data
-export      input_stream_data
+declare -A input_stream_data
+export input_stream_data
 
-declare     output_extension
-export      output_extension
+declare output_extension
+export output_extension
 
-declare     HELP_TEXT
-export      HELP_TEXT
+declare HELP_TEXT
+export HELP_TEXT
 
 # Constants
-declare -r      FOLDER_FORBIDDEN_CHARS=('{}|\<:>?*"')
-export          FOLDER_FORBIDDEN_CHARS
-declare -r      FORBIDDEN_EXTRA_CHARS="${FOLDER_FORBIDDEN_CHARS[*]}/"
-export          FORBIDDEN_EXTRA_CHARS
-declare -r -a   ACCEPTED_SOURCE_CONTAINERS=("flac" "ogg" "dsf" "mp3" "m4a" "opus" "dts" "wma")
-export          ACCEPTED_SOURCE_CONTAINERS
+declare -r FOLDER_FORBIDDEN_CHARS=('{}|\<:>?*"')
+export FOLDER_FORBIDDEN_CHARS
+declare -r FORBIDDEN_EXTRA_CHARS="${FOLDER_FORBIDDEN_CHARS[*]}/"
+export FORBIDDEN_EXTRA_CHARS
+declare -r -a ACCEPTED_SOURCE_CONTAINERS=("flac" "ogg" "dsf" "mp3" "m4a" "opus" "dts" "wma")
+export ACCEPTED_SOURCE_CONTAINERS
 
 declare -r COMMON_HELP_TEXT="Common parameters:
     -l  --log-level                 Log level, between 0 and 3, both included.
@@ -48,21 +48,21 @@ Common flags:
 # Returns:
 #   echoes          text given in parameter
 ################################################################################
-declare -i  log_level
-export      log_level
+declare -i log_level
+export log_level
 
-function err () {
-  echo "[Error]: ${*}" >&2
+function err() {
+    echo "[Error]: ${*}" >&2
 }
 
-function log () {
-    if [[ ${log_level:-1} -ge 1 ]] ; then
+function log() {
+    if [[ ${log_level:-1} -ge 1 ]]; then
         echo "[Info ]: $(printf "%s " "${@}")" > /dev/tty
     fi
 }
 
-function debug () {
-    if [[ "${log_level:-1}" -eq 2 ]] ; then
+function debug() {
+    if [[ "${log_level:-1}" -eq 2 ]]; then
         echo "[Debug]: $(printf "%s " "${@}")" > /dev/tty
     fi
 }
@@ -72,8 +72,8 @@ function debug () {
 # Without ffprobe, no tag can be read and every file looks the same: do not go
 # any further if one of the tools is missing or broken.
 ################################################################################
-for _tool in ffmpeg ffprobe ; do
-    if ! "${_tool}" -version > /dev/null 2>&1 ; then
+for _tool in ffmpeg ffprobe; do
+    if ! "${_tool}" -version > /dev/null 2>&1; then
         err "${_tool} is required, but is missing or does not run"
         exit 11
     fi
@@ -95,19 +95,19 @@ unset _tool
 #   3               path led to a file
 #   4               path contains forbidden chars
 ################################################################################
-function check_path_exists_and_is_directory () {
+function check_path_exists_and_is_directory() {
     local _target="${1}"
     local _should_prompt_decision="${2:-${2:-0}}"
 
-    if [[ ${_target} =~ [${FOLDER_FORBIDDEN_CHARS}] ]] ; then
+    if [[ ${_target} =~ [${FOLDER_FORBIDDEN_CHARS}] ]]; then
         return 4
     fi
 
-    if [[ ! -d ${_target} ]] ; then
-        if [[ -f ${_target} ]] ; then
+    if [[ ! -d ${_target} ]]; then
+        if [[ -f ${_target} ]]; then
             return 3
         fi
-        if [[ ${_should_prompt_decision} -eq 0 ]] ; then
+        if [[ ${_should_prompt_decision} -eq 0 ]]; then
             mkdir -p "${_target}"
             log "Created ${_target}"
             return 0
@@ -117,12 +117,13 @@ function check_path_exists_and_is_directory () {
         read -p "Do you want to create it ? (y/n) : " -n 1 -r
         echo > /dev/tty
         case "${REPLY}" in
-            y|Y )
+            y | Y)
                 mkdir -p "${_target}"
                 log "Created ${_target}"
-                return 0 ;;
-            n|N ) return 2 ;;
-            * ) return 1 ;;
+                return 0
+                ;;
+            n | N) return 2 ;;
+            *) return 1 ;;
         esac
     fi
     # directory exists
@@ -138,32 +139,32 @@ function check_path_exists_and_is_directory () {
 #   RAW_MUSIC_FILE_STREAM   use this global var to obtain the result afterwards.
 ################################################################################
 declare -a RAW_MUSIC_FILE_STREAM
-export     RAW_MUSIC_FILE_STREAM
+export RAW_MUSIC_FILE_STREAM
 
-function ffprobe_music_file () {
+function ffprobe_music_file() {
     RAW_MUSIC_FILE_STREAM=()
     local _input="${1}"
     local _should_keep_tags_only="${2:-${2:-0}}"
-    if [[ ${_should_keep_tags_only} -eq 1 ]] ; then
+    if [[ ${_should_keep_tags_only} -eq 1 ]]; then
         local _grep_key="TAG:"
     else
         local _grep_key="="
     fi
 
     # shellcheck disable=SC2312 # an unreadable file results in an empty list
-    readarray -t RAW_MUSIC_FILE_STREAM < <(ffprobe                      \
-                                           -v fatal                     \
-                                           -print_format default        \
-                                           -select_streams a:0          \
-                                           -show_format                 \
-                                           -show_streams:a "${_input}"  \
-                                           | grep "${_grep_key}"        \
-                                           | sed s/TAG://               \
-                                           | sed s/DISPOSITION://)
+    readarray -t RAW_MUSIC_FILE_STREAM < <(ffprobe \
+        -v fatal \
+        -print_format default \
+        -select_streams a:0 \
+        -show_format \
+        -show_streams:a "${_input}" \
+        | grep "${_grep_key}" \
+        | sed s/TAG:// \
+        | sed s/DISPOSITION://)
 
-    for i in "${!RAW_MUSIC_FILE_STREAM[@]}" ; do
-        if [[ -z ${RAW_MUSIC_FILE_STREAM[${i}]} ]] ; then
-            unset 'RAW_MUSIC_FILE_STREAM[$i]';
+    for i in "${!RAW_MUSIC_FILE_STREAM[@]}"; do
+        if [[ -z ${RAW_MUSIC_FILE_STREAM[${i}]} ]]; then
+            unset 'RAW_MUSIC_FILE_STREAM[$i]'
         fi
     done
 
@@ -178,17 +179,17 @@ function ffprobe_music_file () {
 # Returns:
 #   echoes          input string stripped from non alphanumerics
 ################################################################################
-function sanitize_path () {
-   local _input="${1}"
-   local _placeholder="${2}"
+function sanitize_path() {
+    local _input="${1}"
+    local _placeholder="${2}"
 
-   _input="${_input//[^[:alnum:]-_ ]/${_placeholder}}"
-   _input="${_input//+(${_placeholder})/${_placeholder}}"
+    _input="${_input//[^[:alnum:]-_ ]/${_placeholder}}"
+    _input="${_input//+(${_placeholder})/${_placeholder}}"
 
-   _input="${_input/#${_placeholder}}"
-   _input="${_input/%${_placeholder}}"
+    _input="${_input/#${_placeholder}/}"
+    _input="${_input/%${_placeholder}/}"
 
-   echo "${_input}"
+    echo "${_input}"
 }
 
 ################################################################################
@@ -200,24 +201,24 @@ function sanitize_path () {
 #   0           situation nominal
 #   1           key was probably corrupted
 ################################################################################
-declare -A  DICTIONARY
-export      DICTIONARY
+declare -A DICTIONARY
+export DICTIONARY
 
-function music_data_to_dictionary () {
+function music_data_to_dictionary() {
     DICTIONARY=()
 
-    for _data in "${@}" ; do
-        if [[ -z ${_data+x} ]] ; then
-          return 1
+    for _data in "${@}"; do
+        if [[ -z ${_data+x} ]]; then
+            return 1
         fi
 
-        local _key="${_data%%=*}"   # remove everything after the first =
-              _key="${_key,,}"      # all caps
-              _key="${_key//[_ ]/}" # remove underscores and spaces
-        local _value="${_data#*=}"  # remove everything before the first =
+        local _key="${_data%%=*}"  # remove everything after the first =
+        _key="${_key,,}"           # all caps
+        _key="${_key//[_ ]/}"      # remove underscores and spaces
+        local _value="${_data#*=}" # remove everything before the first =
 
         debug "Parsed data: '[${_key}]=${_value}'"
-        DICTIONARY+=( [${_key}]="${_value}" )
+        DICTIONARY+=([${_key}]="${_value}")
         case "${?}" in
             0) ;;
             *) return 1 ;;
@@ -231,17 +232,17 @@ function music_data_to_dictionary () {
 #   MUSIC_FILES   use this global var to obtain the result afterwards.
 ################################################################################
 declare -a MUSIC_FILES
-export     MUSIC_FILES
+export MUSIC_FILES
 
-function find_music_files () {
+function find_music_files() {
     local _source="${1}"
 
     declare -a find_cmd_flags
     MUSIC_FILES=()
 
     find_cmd_flags=(-type f "(")
-    for extension in "${ACCEPTED_SOURCE_CONTAINERS[@]}" ; do
-        if [[ ${extension} == "${ACCEPTED_SOURCE_CONTAINERS[-1]}" ]] ; then
+    for extension in "${ACCEPTED_SOURCE_CONTAINERS[@]}"; do
+        if [[ ${extension} == "${ACCEPTED_SOURCE_CONTAINERS[-1]}" ]]; then
             find_cmd_flags+=(-name "*.${extension}")
         else
             find_cmd_flags+=(-name "*.${extension}" -o)
@@ -263,13 +264,13 @@ function find_music_files () {
 #   0               value was found
 #   1               value was not found
 ################################################################################
-function is_one_of () {
+function is_one_of() {
     local _needle="${1}"
     shift
 
     local _value
-    for _value in "${@}" ; do
-        if [[ ${_value} == "${_needle}" ]] ; then
+    for _value in "${@}"; do
+        if [[ ${_value} == "${_needle}" ]]; then
             return 0
         fi
     done
@@ -285,13 +286,13 @@ function is_one_of () {
 #   0               path is free
 #   1               path already exists or was already reserved
 ################################################################################
-declare -A  CLAIMED_DESTINATIONS
+declare -A CLAIMED_DESTINATIONS
 
-function claim_destination () {
+function claim_destination() {
     local _destination="${1}"
 
-    if [[ -e ${_destination} || -L ${_destination} \
-       || -n ${CLAIMED_DESTINATIONS[${_destination}]+x} ]] ; then
+    if [[ -e ${_destination} || -L ${_destination}
+        || -n ${CLAIMED_DESTINATIONS[${_destination}]+x} ]]; then
         return 1
     fi
     CLAIMED_DESTINATIONS[${_destination}]=1
@@ -308,18 +309,18 @@ function claim_destination () {
 #   0                   file was transferred
 #   1                   transfer failed, input was left untouched
 ################################################################################
-function transfer_file () {
+function transfer_file() {
     local _input="${1}"
     local _destination="${2}"
 
-    if [[ ${should_move_files:?} -eq 1 ]] ; then
+    if [[ ${should_move_files:?} -eq 1 ]]; then
         mv "${_input}" "${_destination}" && return 0
     else
         cp "${_input}" "${_destination}" && return 0
     fi
 
     # do not leave a truncated file behind
-    if [[ -f ${_input} ]] ; then
+    if [[ -f ${_input} ]]; then
         rm -f "${_destination}"
     fi
     return 1
@@ -337,18 +338,18 @@ function transfer_file () {
 #   0               nominal
 #   1               no value found
 ################################################################################
-function extract_music_file_data () {
+function extract_music_file_data() {
     local _needle="${1}"
 
-    if [[ ${_needle} == "extension" ]] ; then
+    if [[ ${_needle} == "extension" ]]; then
         echo "${output_extension}"
         return 0
     fi
 
-    _needle="${_needle,,}"          # all caps
-    _needle="${_needle//[_ ]/}"     # remove all underscores and spaces
+    _needle="${_needle,,}"      # all caps
+    _needle="${_needle//[_ ]/}" # remove all underscores and spaces
 
-    if [[ -n ${input_stream_data[${_needle}]} ]] ; then
+    if [[ -n ${input_stream_data[${_needle}]} ]]; then
         echo "${input_stream_data[${_needle}]}"
         return 0
     fi
@@ -363,11 +364,11 @@ function extract_music_file_data () {
 # Returns:
 #   echoes          formatted path
 ################################################################################
-function add_trailing_slash () {
+function add_trailing_slash() {
     local _base="${1}"
     _last=${_base:(-1)}
 
-    if [[ ${_last} != "/" ]] ; then
+    if [[ ${_last} != "/" ]]; then
         debug "Added trailing slash to ${1}"
         echo "${_base}/"
     else
@@ -383,11 +384,11 @@ function add_trailing_slash () {
 # Returns:
 #   echoes          formatted path
 ################################################################################
-function remove_trailing_slash () {
+function remove_trailing_slash() {
     local _base="${1}"
     _last=${_base:(-1)}
 
-    if [[ ${_last} == "/" ]] ; then
+    if [[ ${_last} == "/" ]]; then
         debug "Removed trailing slash of ${1}"
         echo "${_base::-1}"
     else
@@ -404,30 +405,36 @@ function remove_trailing_slash () {
 #   2       path is missing or blank
 #   3       path exists but is wrong (file or missing permissions)
 ################################################################################
-function check_input_argument () {
+function check_input_argument() {
     # Check if path is null / empty
-    if [[ -z ${1+x} ]] ; then
+    if [[ -z ${1+x} ]]; then
         err "Input parameter is missing or empty (--input <path> must be set)"
         return 2
     fi
 
     # Folder checks
     local _source
-          _source=$(remove_trailing_slash "${1}")
+    _source=$(remove_trailing_slash "${1}")
     check_path_exists_and_is_directory "${_source}"
     case "${?}" in
-        0 ) ;;
-        3 ) err "Path exists but is a file rather than directory";  return 3 ;;
-        4 ) err "Input path contains forbidden characters";         return 1 ;;
-        * ) err "Unrecognized error";                               return 255 ;;
+        0) ;;
+        3)
+            err "Path exists but is a file rather than directory"; return 3
+            ;;
+        4)
+            err "Input path contains forbidden characters"; return 1
+            ;;
+        *)
+            err "Unrecognized error"; return 255
+            ;;
     esac
 
     # Folder permissions check
-    if [[ ! -d ${_source} ]] ; then
+    if [[ ! -d ${_source} ]]; then
         err "Input folder must be a valid directory (${_source})"
         return 3
     fi
-    if [[ ! -r ${_source} ]] ; then
+    if [[ ! -r ${_source} ]]; then
         err "Lacking READ permissions on input folder (${_source})"
         return 3
     fi
@@ -444,28 +451,38 @@ function check_input_argument () {
 #   2       path is missing or blank
 #   3       path exists but is wrong (file or missing permissions)
 ################################################################################
-function check_output_argument () {
+function check_output_argument() {
     # Check folder path
-    if [[ -z ${1+x} ]] ; then
+    if [[ -z ${1+x} ]]; then
         err "Output parameter is missing (--output <path> must be set)"
         return 2
     fi
 
     # Folder checks
     local _target
-          _target=$(remove_trailing_slash "${1}")
+    _target=$(remove_trailing_slash "${1}")
     check_path_exists_and_is_directory "${_target}" 1
     case "${?}" in
-        0 ) ;;
-        1 ) err "Invalid choice";                                   return 1 ;;
-        2 ) log "Directory was not created";                        return 1 ;;
-        3 ) err "Path exists but is a file rather than directory";  return 3 ;;
-        4 ) err "Output path contains forbidden characters";        return 1 ;;
-        * ) err "Unrecognized error";                               return 255 ;;
+        0) ;;
+        1)
+            err "Invalid choice"; return 1
+            ;;
+        2)
+            log "Directory was not created"; return 1
+            ;;
+        3)
+            err "Path exists but is a file rather than directory"; return 3
+            ;;
+        4)
+            err "Output path contains forbidden characters"; return 1
+            ;;
+        *)
+            err "Unrecognized error"; return 255
+            ;;
     esac
 
     # Folder permissions check
-    if [[ ! -w ${_target} ]] ; then
+    if [[ ! -w ${_target} ]]; then
         err "Lacking READ permissions on output folder (${_target})"
         return 3
     fi
@@ -484,9 +501,9 @@ function check_output_argument () {
 #   SHIFT   *int* indicating how much the script argument list should be
 #           shifted by
 ################################################################################
-declare -i  SHIFT
-export      SHIFT
-function parse_common_arguments () {
+declare -i SHIFT
+export SHIFT
+function parse_common_arguments() {
     case "${1:---}" in
         -mv | --move)
             should_move_files=1
@@ -505,11 +522,11 @@ function parse_common_arguments () {
             return 10
             ;;
         -l | --log-level)
-            if [[ ! "${2}" =~ ^[0-3]$ ]] ; then
+            if [[ ! "${2}" =~ ^[0-3]$ ]]; then
                 err "The log level parameter only accepts integer values (between 0-3, both included)"
                 return 2
             fi
-            if [[ ${2} -eq 3 ]] ; then
+            if [[ ${2} -eq 3 ]]; then
                 set -x
             fi
             log_level=${2}
@@ -525,7 +542,7 @@ function parse_common_arguments () {
             err "Unknown argument: ${1}"
             return 1
             ;;
-        *)  # No more options
+        *) # No more options
             debug "Should not happen"
             return 2
             ;;
@@ -540,16 +557,16 @@ function parse_common_arguments () {
 #   should_move_files?  *flag* indicating whether to move or copy files
 #   is_dry_run?         *flag* indicating whether to effectively run the script
 ################################################################################
-function check_common_arguments () {
-    if [[ -z ${log_level+x} ]] ; then
+function check_common_arguments() {
+    if [[ -z ${log_level+x} ]]; then
         log_level=1
         readonly log_level
     fi
-    if [[ -z ${should_move_files+x} ]] ; then
+    if [[ -z ${should_move_files+x} ]]; then
         should_move_files=0
         readonly should_move_files
     fi
-    if [[ -z ${is_dry_run+x} ]] ; then
+    if [[ -z ${is_dry_run+x} ]]; then
         is_dry_run=0
         readonly is_dry_run
     fi
@@ -565,6 +582,6 @@ function check_common_arguments () {
 #   +HELP_TEXT          help text coming from the currently invoked command
 #   +COMMON_HELP_TEXT   help text for common arguments
 ################################################################################
-function display_help () {
-    printf "%s\n%s" "${HELP_TEXT}" "${COMMON_HELP_TEXT}" >/dev/tty
+function display_help() {
+    printf "%s\n%s" "${HELP_TEXT}" "${COMMON_HELP_TEXT}" > /dev/tty
 }
