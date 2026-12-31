@@ -29,7 +29,9 @@ declare -a list_starts=()
 declare -a list_ends=()
 # Constants
 declare -r -A TO_MILLISECONDS_MULTIPLIERS=([h]=$(( 60*60*1000 )) [m]=$(( 60*1000 )) [s]=1000 [ms]=1)
+# shellcheck disable=SC2034 # used through a nameref
 declare -r -A DOTTED_TIME_COMPONENTS_IDENTIFIERS=([0]=s [1]=m [2]=h)
+# shellcheck disable=SC2034 # used through a nameref
 declare -r -A DOTTED_TIME_COMPONENTS_IDENTIFIERS_WITH_MS=([0]=ms [1]=s [2]=m [3]=h)
 
 HELP_TEXT="Usage ${0} --input <FILE> --output <DIRECTORY> <TRACK SPEC>+
@@ -237,13 +239,14 @@ function parse_dotted_time_components () {
         (( _opposite = i - _time_components_count + 1 ))
         _opposite="${_opposite#-}"
 
-        _component=$(sed 's/^0*//' <<<"${_time_components[$_opposite]}")
+        # shellcheck disable=SC2001 # stripping every leading zero requires a regex
+        _component=$(sed 's/^0*//' <<<"${_time_components[${_opposite}]}")
         if [[ ! ${_component} =~ ^[0-9]+$ ]] ; then
             debug "${_component} is not a number"
             return 2
         fi
-        local _unit=${_identifiers[$i]}
-        local _multiplier=${TO_MILLISECONDS_MULTIPLIERS[$_unit]}
+        local _unit=${_identifiers[${i}]}
+        local _multiplier=${TO_MILLISECONDS_MULTIPLIERS[${_unit}]}
         debug "Recognized unit '${_unit}' (x${_multiplier})"
         debug "Summing amount $(( _component * _multiplier )) (${_component} * ${_multiplier}) into ${PARSED_MILLISECONDS}"
         (( PARSED_MILLISECONDS = PARSED_MILLISECONDS + _component * _multiplier ))
@@ -292,7 +295,7 @@ function parse_time_formats () {
     elif [[ ${_subject} =~ ^([0-9]+)(h|m|s|ms)$ ]] ; then
         local _quantum=${BASH_REMATCH[1]}
         local _unit=${BASH_REMATCH[2]}
-        local _multiplier=${TO_MILLISECONDS_MULTIPLIERS[$_unit]}
+        local _multiplier=${TO_MILLISECONDS_MULTIPLIERS[${_unit}]}
         (( MILLISECONDS = _quantum * _multiplier ))
         _time_format="united time"
     else
@@ -355,31 +358,31 @@ function check_arguments_validity () {
 
     # compute starts and ends for each track
     for i in "${!list_titles[@]}" ; do
-        if [[ -z ${list_starts[$i]} ]] ; then
+        if [[ -z ${list_starts[${i}]} ]] ; then
             if [[ ${i} -eq 0 ]] ; then
-                list_starts[$i]=0
+                list_starts[i]=0
             else
                 (( _previous = i - 1 ))
-                list_starts[$i]="${list_ends[$_previous]}"
+                list_starts[i]="${list_ends[${_previous}]}"
             fi
-            log "Computed '${list_starts[$i]}' for the start of '${list_titles[$i]}'"
+            log "Computed '${list_starts[${i}]}' for the start of '${list_titles[${i}]}'"
         fi
 
-        if [[ -z ${list_ends[$i]} ]] ; then
+        if [[ -z ${list_ends[${i}]} ]] ; then
             if [[ $(( i + 1 )) -eq ${#list_titles[@]} ]] ; then
-                list_ends[$i]=${_music_file_length}
+                list_ends[i]=${_music_file_length}
             else
                 (( _next = i + 1 ))
-                list_ends[$i]="${list_starts[$_next]}"
+                list_ends[i]="${list_starts[${_next}]}"
             fi
-            log "Computed '${list_ends[$i]}' for the end of '${list_titles[$i]}'"
+            log "Computed '${list_ends[${i}]}' for the end of '${list_titles[${i}]}'"
         fi
 
-        if [[ ${list_starts[$i]} -ge ${list_ends[$i]} ]] ; then
+        if [[ ${list_starts[${i}]} -ge ${list_ends[${i}]} ]] ; then
             return 2
         fi
 
-        debug "'${list_titles[$i]}': from ${list_starts[$i]}ms to ${list_ends[$i]}ms"
+        debug "'${list_titles[${i}]}': from ${list_starts[${i}]}ms to ${list_ends[${i}]}ms"
     done
 }
 
@@ -401,10 +404,10 @@ function main () {
     local _extension="${source#*.}"
     local -i _skipped_count=0
     for i in "${!list_titles[@]}" ; do
-        local _destination="${target}/${list_titles[$i]}.${_extension}"
+        local _destination="${target}/${list_titles[${i}]}.${_extension}"
 
         if ! claim_destination "${_destination}" ; then
-            err "Skipped '${list_titles[$i]}': ${_destination} already exists"
+            err "Skipped '${list_titles[${i}]}': ${_destination} already exists"
             (( _skipped_count+=1 ))
             continue
         fi
@@ -412,8 +415,8 @@ function main () {
         if [[ ${is_dry_run:?} -eq 0 ]] ; then
             ffmpeg -y -i "${source}"        \
                 -v error                    \
-                -ss "${list_starts[$i]}ms"  \
-                -to "${list_ends[$i]}ms"    \
+                -ss "${list_starts[${i}]}ms"  \
+                -to "${list_ends[${i}]}ms"    \
                 -c copy "${_destination}"
         else
             true # to mock return code

@@ -150,6 +150,7 @@ function ffprobe_music_file () {
         local _grep_key="="
     fi
 
+    # shellcheck disable=SC2312 # an unreadable file results in an empty list
     readarray -t RAW_MUSIC_FILE_STREAM < <(ffprobe                      \
                                            -v fatal                     \
                                            -print_format default        \
@@ -161,7 +162,7 @@ function ffprobe_music_file () {
                                            | sed s/DISPOSITION://)
 
     for i in "${!RAW_MUSIC_FILE_STREAM[@]}" ; do
-        if [[ -z ${RAW_MUSIC_FILE_STREAM[$i]} ]] ; then
+        if [[ -z ${RAW_MUSIC_FILE_STREAM[${i}]} ]] ; then
             unset 'RAW_MUSIC_FILE_STREAM[$i]';
         fi
     done
@@ -181,11 +182,11 @@ function sanitize_path () {
    local _input="${1}"
    local _placeholder="${2}"
 
-   _input="${_input//[^[:alnum:]-_ ]/$_placeholder}"
-   _input="${_input//+($_placeholder)/$_placeholder}"
+   _input="${_input//[^[:alnum:]-_ ]/${_placeholder}}"
+   _input="${_input//+(${_placeholder})/${_placeholder}}"
 
-   _input="${_input/#$_placeholder}"
-   _input="${_input/%$_placeholder}"
+   _input="${_input/#${_placeholder}}"
+   _input="${_input/%${_placeholder}}"
 
    echo "${_input}"
 }
@@ -249,6 +250,7 @@ function find_music_files () {
     find_cmd_flags+=(")")
 
     debug "Find command is \`find '${_source}' ${find_cmd_flags[*]}\`"
+    # shellcheck disable=SC2312 # an unreadable folder results in an empty list
     readarray -t MUSIC_FILES < <(find "${_source}" "${find_cmd_flags[@]}")
 }
 
@@ -346,8 +348,8 @@ function extract_music_file_data () {
     _needle="${_needle,,}"          # all caps
     _needle="${_needle//[_ ]/}"     # remove all underscores and spaces
 
-    if [[ -n ${input_stream_data[$_needle]} ]] ; then
-        echo "${input_stream_data[$_needle]}"
+    if [[ -n ${input_stream_data[${_needle}]} ]] ; then
+        echo "${input_stream_data[${_needle}]}"
         return 0
     fi
 
@@ -365,7 +367,7 @@ function add_trailing_slash () {
     local _base="${1}"
     _last=${_base:(-1)}
 
-    if [[ ! ${_last} == "/" ]] ; then
+    if [[ ${_last} != "/" ]] ; then
         debug "Added trailing slash to ${1}"
         echo "${_base}/"
     else
@@ -430,6 +432,7 @@ function check_input_argument () {
         return 3
     fi
 
+    # shellcheck disable=SC2034 # used by the calling scripts
     source="${_source}"
 }
 
@@ -467,6 +470,7 @@ function check_output_argument () {
         return 3
     fi
 
+    # shellcheck disable=SC2034 # used by the calling scripts
     target="${_target}"
 }
 

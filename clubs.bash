@@ -83,8 +83,8 @@ function get_tag_from_formatter () {
     local _formatted="${_raw/_/}"
     local _formatted="${_formatted^^}"
 
-    if [[ -n ${AVAILABLE_TAGS[$_formatted]+x} ]] ; then
-        echo "${AVAILABLE_TAGS[$_formatted]}"
+    if [[ -n ${AVAILABLE_TAGS[${_formatted}]+x} ]] ; then
+        echo "${AVAILABLE_TAGS[${_formatted}]}"
         return 0
     fi
     return 1
@@ -128,7 +128,7 @@ function build_file_name () {
                 _should_pile_on_till_closer=0
 
                 # stop handling closure, zap until it ends
-                if [[ ! ${_latest} == "${TOKEN_COMPOSITION_CLOSER}" ]] ; then
+                if [[ ${_latest} != "${TOKEN_COMPOSITION_CLOSER}" ]] ; then
                     _should_zap_till_closer=1
                 fi
             else
@@ -369,7 +369,7 @@ function main () {
             * ) err "Failed to build file name"; return 4 ;;
         esac
         destination="${target}/${destination}"
-        log "Filename built: $destination"
+        log "Filename built: ${destination}"
 
         # Check destination is valid
         check_path_exists_and_is_directory "$(dirname "${destination}")"

@@ -34,7 +34,6 @@ declare -r -a ACCEPTED_TARGET_CONTAINERS=("flac" "ogg")
 declare -r -a ACCEPTED_BIT_DEPTHS=("8" "16" "24" "32" "64")
 declare -r -a LOSSY_CODECS=("mp3" "mp2" "aac" "vorbis" "opus" "ac3" "wma" "libvorbis")
 declare -r -a LOSSLESS_CODECS=("flac" "alac" "dsf" "dst" "wmalossless" "truehd" "als")
-declare -r -A SAMPLE_FMT_TO_BIT_DEPTH=( [u8]=8 [s16]=16 [s32]=32 [u8p]=8 [s16p]=16 [s32p]=32 [s64]=64 [s64p]=64 )
 declare -r -A BIT_DEPTH_TO_SAMPLE_FMT=( [16]=s16 [32]=s32 [64]=s64 )
 declare -r -A CODEC_NAME_TO_FFMPEG_CODEC_ID=( [opus]=libopus [flac]=flac )
 
@@ -242,7 +241,7 @@ function parse_arguments () {
 function check_arguments_validity () {
     # Mandatory arguments check
     if [[ -z ${target_container+x} ]] ; then
-        target_container="ogg"
+        target_container="${DEFAULT_TARGET_CONTAINER}"
         readonly target_container
     fi
 
@@ -437,7 +436,7 @@ function get_bit_rate () {
 ################################################################################
 function get_sample_fmt () {
     local _final_bit_depth="${2}"
-    echo "${BIT_DEPTH_TO_SAMPLE_FMT[$_final_bit_depth]}"
+    echo "${BIT_DEPTH_TO_SAMPLE_FMT[${_final_bit_depth}]}"
 }
 
 ################################################################################
@@ -521,9 +520,9 @@ function main () {
         esac
 
 
-        if [[ $(echo "${LOSSLESS_CODECS[@]}" | grep -o "${source_codec}" | wc -w) -gt 0 ]] ; then
+        if is_one_of "${source_codec}" "${LOSSLESS_CODECS[@]}" ; then
             source_codec_type="lossless"
-        elif [[ $(echo "${LOSSY_CODECS[@]}" | grep -o "${source_codec}" | wc -w) -gt 0 ]] ; then
+        elif is_one_of "${source_codec}" "${LOSSY_CODECS[@]}" ; then
             source_codec_type="lossy"
         else
             err "Codec ${source_codec} could not be profiled."
@@ -560,7 +559,7 @@ function main () {
         ffmpeg_cmd_flags+=(-y)                  # overwrite leftover partial files
         ffmpeg_cmd_flags+=(-i "${input}")       # input file
         ffmpeg_cmd_flags+=(-vn)                 # strip non-audio streams (see footnote #1)
-        formatted_target_codec=${CODEC_NAME_TO_FFMPEG_CODEC_ID[$target_codec]}
+        formatted_target_codec=${CODEC_NAME_TO_FFMPEG_CODEC_ID[${target_codec}]}
         ffmpeg_cmd_flags+=(-c:a "${formatted_target_codec}")
 
         if [[ ${target_codec} == "flac" ]] ; then
