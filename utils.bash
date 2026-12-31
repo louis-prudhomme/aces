@@ -403,37 +403,33 @@ function remove_trailing_slash() {
 #   0       execution nominal, path leads to a valid folder
 #   1       user-related error (forbidden chars in path)
 #   2       path is missing or blank
-#   3       path exists but is wrong (file or missing permissions)
+#   3       path does not exist or is wrong (file or missing permissions)
 ################################################################################
 function check_input_argument() {
     # Check if path is null / empty
-    if [[ -z ${1+x} ]]; then
+    if [[ -z ${1} ]]; then
         err "Input parameter is missing or empty (--input <path> must be set)"
         return 2
     fi
 
     # Folder checks
+    # check_path_exists_and_is_directory is not used, as it creates the folder
     local _source
     _source=$(remove_trailing_slash "${1}")
-    check_path_exists_and_is_directory "${_source}"
-    case "${?}" in
-        0) ;;
-        3)
-            err "Path exists but is a file rather than directory"; return 3
-            ;;
-        4)
-            err "Input path contains forbidden characters"; return 1
-            ;;
-        *)
-            err "Unrecognized error"; return 255
-            ;;
-    esac
-
-    # Folder permissions check
-    if [[ ! -d ${_source} ]]; then
-        err "Input folder must be a valid directory (${_source})"
+    if [[ ${_source} =~ [${FOLDER_FORBIDDEN_CHARS}] ]]; then
+        err "Input path contains forbidden characters (${_source})"
+        return 1
+    fi
+    if [[ ! -e ${_source} ]]; then
+        err "Input folder does not exist (${_source})"
         return 3
     fi
+    if [[ ! -d ${_source} ]]; then
+        err "Input path is not a folder (${_source})"
+        return 3
+    fi
+
+    # Folder permissions check
     if [[ ! -r ${_source} ]]; then
         err "Lacking READ permissions on input folder (${_source})"
         return 3
@@ -453,7 +449,7 @@ function check_input_argument() {
 ################################################################################
 function check_output_argument() {
     # Check folder path
-    if [[ -z ${1+x} ]]; then
+    if [[ -z ${1} ]]; then
         err "Output parameter is missing (--output <path> must be set)"
         return 2
     fi

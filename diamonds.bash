@@ -250,14 +250,14 @@ function check_arguments_validity() {
         readonly target_container
     fi
 
-    check_input_argument "${source}"
+    check_input_argument "${source:-}"
     case "${?}" in
         0) ;;
         *) return ${?} ;;
     esac
     readonly source
 
-    check_output_argument "${target}"
+    check_output_argument "${target:-}"
     case "${?}" in
         0) ;;
         *) return ${?} ;;
