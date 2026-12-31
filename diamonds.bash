@@ -36,6 +36,7 @@ declare -r -a LOSSY_CODECS=("mp3" "mp2" "aac" "vorbis" "opus" "ac3" "wma" "libvo
 declare -r -a LOSSLESS_CODECS=("flac" "alac" "dsf" "dst" "wmalossless" "truehd" "als")
 
 declare -r -A CODEC_NAME_TO_FFMPEG_CODEC_ID=([opus]=libopus [flac]=flac)
+declare -r OPUS_CHANNEL_LAYOUTS="mono|stereo|3.0|quad|5.0|5.1|6.1|7.1"
 
 HELP_TEXT="Usage ${0} --input <DIRECTORY> --output <DIRECTORY> [OPTIONS]...
 Parameters:
@@ -613,6 +614,8 @@ function main() {
             ffmpeg_cmd_flags+=(-vbr on)
             ffmpeg_cmd_flags+=(-compression_level 10)
             ffmpeg_cmd_flags+=(-application audio)
+            # libopus refuses other layouts, such as 5.1(side): use the closest one
+            ffmpeg_cmd_flags+=(-af "aformat=channel_layouts=${OPUS_CHANNEL_LAYOUTS}")
         fi
 
         ffmpeg_cmd_flags+=("${partial_destination}")
