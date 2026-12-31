@@ -344,22 +344,21 @@ function check_arguments_validity() {
 
     log "Extracting source duration, which can take a long time"
     # extract and parse source music file length
-    local _music_file_dotted_length
-    _music_file_dotted_length=$(ffmpeg \
+    local _music_file_microseconds
+    _music_file_microseconds=$(ffmpeg \
+        -v error \
         -nostats \
+        -progress - \
         -i "${source}" \
-        -f null - 2>&1 \
-        | grep 'time=' \
-        | cut -d ' ' -f 2 \
-        | cut -c 6- \
-        | tr '.' ':')
-    debug "Music file length is ${_music_file_dotted_length}"
-    parse_dotted_time_components "${_music_file_dotted_length}"
-    case "${?}" in
-        0) ;;
-        *) return 1 ;;
-    esac
-    declare -i _music_file_length="${PARSED_MILLISECONDS}"
+        -f null - \
+        | sed -n 's/^out_time_us=//p' \
+        | tail -n 1)
+    if [[ ! ${_music_file_microseconds} =~ ^[0-9]+$ ]]; then
+        return 1
+    fi
+    # rounded up, so as not to cut the end of the file
+    declare -i _music_file_length=$(((_music_file_microseconds + 999) / 1000))
+    debug "Music file length is ${_music_file_length}ms"
 
     # compute starts and ends for each track
     for i in "${!list_titles[@]}"; do
