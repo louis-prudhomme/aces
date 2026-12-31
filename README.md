@@ -21,6 +21,8 @@ This section presents base usage of each script.
 
 Other parameters and options are available ; use the `--help` to learn everything about it.
 
+Existing files are never overwritten: when a destination already exists, or when two files would end up on the same path, the file is skipped, its original is left in place and the script exits with code 5. Use `--dry-run` to spot collisions beforehand.
+
 ### Diamonds
 
 Helps you transcode music files from various formats to either OGG (Vorbis) or Flac. 
@@ -51,6 +53,15 @@ Invoke the script with the `input` and `output` parameters, as well as at least 
 
 ```bash
 $ ./spades.bash --input "~/File/To.Split" --output "~/Musics/Splited" --track "Title" --start "00:00" --end "50s"  
+```
+
+## Development
+
+Scripts must pass [ShellCheck](https://www.shellcheck.net/) (configured in `.shellcheckrc`) and be formatted with [shfmt](https://github.com/mvdan/sh) (configured in `.editorconfig`).
+
+```bash
+$ shellcheck *.bash
+$ shfmt -d *.bash # -w to fix
 ```
 
 # TODOs
