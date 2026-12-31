@@ -249,10 +249,13 @@ function test_diamonds_wma() {
 
 # Formats which ffmpeg cannot encode, see fetch_samples.bash
 function test_diamonds_samples() {
-    if [[ ! -d ${SAMPLES_DIR} ]]; then
-        skip "samples are missing, download them with fetch_samples.bash"
-        return
-    fi
+    local _sample
+    for _sample in master_audio_7.1_24bit.dts luckynight-partial.wma g2_24bit.wma dst-64fs44-2ch.dff; do
+        if [[ ! -f ${SAMPLES_DIR}/${_sample} ]]; then
+            skip "samples are missing, download them with fetch_samples.bash"
+            return
+        fi
+    done
     cp -R "${SAMPLES_DIR}" in
 
     convert_folder "samples" in
