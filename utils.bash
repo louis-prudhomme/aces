@@ -43,16 +43,6 @@ Common flags:
     -mv --move                      Delete original files.
     -h  --help                      Display help"
 
-declare -i ffsuite_check=0
-ffmpeg -version > /dev/null
-(( ffsuite_check += $? ))
-ffprobe -version > /dev/null
-(( ffsuite_check += $? ))
-case ${ffsuite_check} in
-    0) ;;
-    1) exit 11 # TODO betterify
-esac
-
 ################################################################################
 # Functions to output workflow feedback to user.
 # Returns:
@@ -76,6 +66,19 @@ function debug () {
         echo "[Debug]: $(printf "%s " "${@}")" > /dev/tty
     fi
 }
+
+################################################################################
+# Dependencies check
+# Without ffprobe, no tag can be read and every file looks the same: do not go
+# any further if one of the tools is missing or broken.
+################################################################################
+for _tool in ffmpeg ffprobe ; do
+    if ! "${_tool}" -version > /dev/null 2>&1 ; then
+        err "${_tool} is required, but is missing or does not run"
+        exit 11
+    fi
+done
+unset _tool
 
 ################################################################################
 # Checks if a path exists and is a directory. Optionally, creates it or prompts
