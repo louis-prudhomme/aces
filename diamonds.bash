@@ -45,6 +45,7 @@ Parameters:
                                     This also determines the codec:
                                         FLAC => flac
                                         OGG  => opus (or flac for lossy sources, with -rls)
+                                    Files which already comply are copied as is.
                                     (default: ${DEFAULT_TARGET_CONTAINER}).
     -bd   --max-bit-depth <DEPTH>   Max bit depth. When transcoding to flac from a lossless codec,
                                     the bit depth will be capped to this value.
@@ -525,7 +526,10 @@ function main() {
         declare -n "input_stream_data=DICTIONARY"
 
         # Base info
-        source_container="${source##*.}"
+        source_container="${input##*.}"
+        if [[ ${source_container} == "opus" ]]; then
+            source_container="ogg" # .opus files are OGG containers
+        fi
         source_codec=$(extract_music_file_data "codec_name")
         case "${?}" in
             0) debug "Source codec is ${source_codec}" ;;
@@ -618,9 +622,9 @@ function main() {
         # if input file similar to output file, copy input to output
         if [[ ${source_container} == "${target_container}" ]]; then
             if [[ ${source_codec} == "flac" && ${target_codec} == "flac" ]]; then
-                if [[ ${source_sample_fmt} == "${sample_fmt}" && ${source_sample_rate} == "${sample_rate}" ]]; then
+                if [[ ${source_bit_depth} == "${final_bit_depth}" && ${source_sample_rate} == "${sample_rate}" ]]; then
                     is_treated_directly=1
-                    debug "Target file would be (almost) identical to source."
+                    debug "Target file would be identical to source."
                 fi
             elif [[ ${source_codec} == "vorbis" || ${source_codec} == "opus" ]]; then
                 is_treated_directly=1
