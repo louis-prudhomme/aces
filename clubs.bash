@@ -237,21 +237,21 @@ function parse_arguments() {
             -i | --input)
                 # not readonly because of subsequent formatting
                 source="${2}"
-                shift 2
+                shift 2 || return 2
                 ;;
             -o | --output)
                 target="${2}"
-                shift 2
+                shift 2 || return 2
                 ;;
             -f | --format)
                 format="${2}"
                 readonly format
-                shift 2
+                shift 2 || return 2
                 ;;
             -p | --placeholder)
                 placeholder="${2}"
                 readonly placeholder
-                shift 2
+                shift 2 || return 2
                 ;;
             --) # End of all options
                 shift

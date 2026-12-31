@@ -99,7 +99,7 @@ function parse_track_declaration_argument() {
     local _title="${2}"
     local _start
     local _end
-    shift 2
+    shift 2 || return 3
 
     while :; do
         case "${1}" in
@@ -162,11 +162,11 @@ function parse_arguments() {
             -i | --input)
                 # not readonly because of subsequent formatting
                 source="${2}"
-                shift 2
+                shift 2 || return 2
                 ;;
             -o | --output)
                 target="${2}"
-                shift 2
+                shift 2 || return 2
                 ;;
             -t | --track)
                 parse_track_declaration_argument "${@}"
