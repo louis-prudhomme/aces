@@ -7,6 +7,7 @@
 # 2     External issue (directory permission...)
 # 3     Source stream issue
 # 4     Ffmpeg-related problem
+# 5     Some files were skipped (destination already exists, failed copy...)
 
 # Safeguards
 #   -e not specified to allow proper error management
@@ -479,9 +480,10 @@ function get_sample_fmt () {
 # Returns:
 #   0                   completed transcoding
 #   1                   no files in source
-#   2                   destination folder is a file
+#   2                   cannot write to destination
 #   3                   cannot parse source stream data
 #   4                   ffmpeg-related error
+#   5                   some files were skipped
 ################################################################################
 function main () {
     find_music_files "${source}"
@@ -494,12 +496,24 @@ function main () {
     fi
 
     music_files_handled_count=0
+    music_files_skipped_count=0
     # Heavy lifting
     for input in "${MUSIC_FILES[@]}" ; do
         # Compute destination folder
         destination="${input#"${source}"}"
         destination="${target}/${destination#/}"
         destination="${destination%.*}.${target_container}"
+
+        # Transcode to a temporary file, so that an interrupted run never leaves
+        # a truncated file which would pass for a finished one
+        partial_destination="${destination%.*}.part.${target_container}"
+
+        # a.flac and a.mp3 would both be transcoded to the same file
+        if ! claim_destination "${destination}" ; then
+            err "Skipped ${input}: ${destination} already exists"
+            (( music_files_skipped_count+=1 ))
+            continue
+        fi
 
         destination_folder="$(dirname "${destination}")"
         check_path_exists_and_is_directory "${destination_folder}"
@@ -566,7 +580,7 @@ function main () {
         # Build FFMPEG command
         declare -a ffmpeg_cmd_flags
         ffmpeg_cmd_flags+=(-v fatal)            # only prompt unrecoverable errors
-        ffmpeg_cmd_flags+=(-y)                  # overwrite existing files
+        ffmpeg_cmd_flags+=(-y)                  # overwrite leftover partial files
         ffmpeg_cmd_flags+=(-i "${input}")       # input file
         ffmpeg_cmd_flags+=(-vn)                 # strip non-audio streams (see footnote #1)
         formatted_target_codec=${CODEC_NAME_TO_FFMPEG_CODEC_ID[$target_codec]}
@@ -598,7 +612,7 @@ function main () {
             ffmpeg_cmd_flags+=(-application audio)
         fi
 
-        ffmpeg_cmd_flags+=("${destination}")
+        ffmpeg_cmd_flags+=("${partial_destination}")
 
         log "Handling ${input}... "
         local is_treated_directly=0
@@ -618,28 +632,25 @@ function main () {
 
         if [[ ${is_treated_directly} -eq 1 ]] ; then
             if [[ ${is_dry_run:?} -eq 0 ]] ; then
-                if [[ ${should_move_files:?} -eq 1 ]] ; then
-                    mv "${input}" "${destination}"
-                    debug "Moved ${input} to ${destination}"
-                else
-                    cp "${input}" "${destination}"
-                    debug "Copied ${input} to ${destination}"
+                if ! transfer_file "${input}" "${destination}" ; then
+                    err "Could not write ${destination}"
+                    return 2
                 fi
-            else
-               debug "Treated ${input} to ${destination}"
             fi
+            debug "Transferred ${input} to ${destination}"
         else
             formatted_cmd_parameters=$(printf "%s " "${ffmpeg_cmd_flags[@]}")
             debug "Ffmpeg command is \`ffmpeg ${formatted_cmd_parameters}\`"
 
             if [[ ${is_dry_run} -eq 0 ]] ; then
-                ffmpeg "${ffmpeg_cmd_flags[@]}" 2>/dev/tty
+                ffmpeg "${ffmpeg_cmd_flags[@]}" 2>/dev/tty \
+                    && mv "${partial_destination}" "${destination}"
             else
                 true # to mock return code
             fi
             case "${?}" in
                 0 ) debug "Transcoded ${input}" ;;
-                * ) return 4 ;;
+                * ) rm -f "${partial_destination}"; return 4 ;;
             esac
             if [[ ${should_move_files} -eq 1 ]] ; then
                 if [[ ${is_dry_run} -eq 0 ]] ; then
@@ -659,7 +670,13 @@ function main () {
         unset source_sample_rate
         unset ffmpeg_cmd_flags
     done
+
+    if [[ ${music_files_skipped_count} -gt 0 ]] ; then
+        err "${music_files_skipped_count} out of ${music_files_count} files were skipped and left untouched"
+        return 5
+    fi
     log "All done, congratulations!"
+    return 0
 }
 
 # Core
@@ -686,8 +703,9 @@ main
 case "${?}" in
     0 ) ;;
     1 ) err "No files in source";               exit 0;;
-    2 ) err "Destination folder is a file";     exit 2;;
+    2 ) err "Cannot write to destination";      exit 2;;
     3 ) err "Cannot parse source stream data";  exit 3;;
     4 ) err "Ffmpeg-related error";             exit 4;;
+    5 ) err "Some files were skipped";          exit 5;;
     * ) err "Unrecognized error";               exit 255 ;;
 esac
