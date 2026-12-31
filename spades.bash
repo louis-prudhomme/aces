@@ -7,6 +7,7 @@
 #   2     Could not parse provided arguments (probably user-related, please otherwise)
 #   3     Could not split files
 #   4     Issue with input / output paths
+#   5     Some tracks were skipped (destination already exists)
 
 # Safeguards
 #   -u not specified because of associative array use
@@ -394,11 +395,19 @@ function check_arguments_validity () {
 # Returns:
 #   0                   completed split
 #   1                   could not copy file (ffmpeg-related error)
+#   2                   some tracks were skipped
 ################################################################################
 function main () {
     local _extension="${source#*.}"
+    local -i _skipped_count=0
     for i in "${!list_titles[@]}" ; do
         local _destination="${target}/${list_titles[$i]}.${_extension}"
+
+        if ! claim_destination "${_destination}" ; then
+            err "Skipped '${list_titles[$i]}': ${_destination} already exists"
+            (( _skipped_count+=1 ))
+            continue
+        fi
 
         if [[ ${is_dry_run:?} -eq 0 ]] ; then
             ffmpeg -y -i "${source}"        \
@@ -411,11 +420,16 @@ function main () {
         fi
         case "${?}" in
             0 ) log "Created ${_destination}" ;;
-            * ) err "While handling ${_destination}"; return 1 ;;
+            * ) err "While handling ${_destination}"; rm -f "${_destination}"; return 1 ;;
         esac
     done
 
+    if [[ ${_skipped_count} -gt 0 ]] ; then
+        err "${_skipped_count} out of ${#list_titles[@]} tracks were skipped"
+        return 2
+    fi
     log "Finished splitting. Congratulations!"
+    return 0
 }
 
 # Core
@@ -448,5 +462,6 @@ main
 case "${?}" in
     0 ) ;;
     1 ) err "Could not split files";    exit 3 ;;
+    2 ) err "Some tracks were skipped"; exit 5 ;;
     * ) err "Unrecognized error";       exit 255 ;;
 esac
