@@ -207,9 +207,9 @@ function parse_arguments () {
                 parse_common_arguments "${@}"
                 case "${?}" in
                     0 ) debug "Parsed common argument ${1}"; shift "${SHIFT}" ;;
-                    1 ) return 1  ;;
                     2 ) break     ;;
                     10) return 10 ;;
+                    * ) return 1  ;;
                 esac
                 ;;
             *)  # No more options
@@ -497,6 +497,7 @@ function main () {
             0 ) ;;
             3 ) err "Path exists but is a file rather than directory"; return 2 ;;
             4 ) err "Destination path contains forbidden characters";  return 2 ;;
+            * ) err "Unrecognized error";                              return 2 ;;
         esac
 
         # Analyze existing music file
@@ -506,7 +507,7 @@ function main () {
         music_data_to_dictionary "${RAW_MUSIC_FILE_STREAM[@]}" # into DICTIONARY
         case "${?}" in
             0) ;;
-            1) return 3 ;;
+            *) return 3 ;;
         esac
         # var DICTIONARY is referenced as input_stream_data
         declare -n "input_stream_data=DICTIONARY"
@@ -516,7 +517,7 @@ function main () {
         source_codec=$(extract_music_file_data "codec_name")
         case "${?}" in
             0 ) debug "Source codec is ${source_codec}" ;;
-            1 ) err "Cannot parse codec of ${input}"; return 3 ;;
+            * ) err "Cannot parse codec of ${input}"; return 3 ;;
         esac
 
 
@@ -534,7 +535,7 @@ function main () {
         source_sample_rate=$(extract_music_file_data "sample_rate")
         case "${?}" in
             0 ) debug "Source sample rate is ${source_sample_rate} Hz" ;;
-            1 ) err "Cannot parse sample rate of ${input}"; return 3 ;;
+            * ) err "Cannot parse sample rate of ${input}"; return 3 ;;
         esac
 
         # For lossless codecs, sample format
@@ -542,12 +543,12 @@ function main () {
             source_sample_fmt=$(extract_music_file_data "sample_fmt")
             case "${?}" in
                 0 ) debug "Source sample format is ${source_sample_fmt}" ;;
-                1 ) err "Cannot parse sample format of ${input}"; return 3 ;;
+                * ) err "Cannot parse sample format of ${input}"; return 3 ;;
             esac
             source_bit_depth=$(extract_music_file_data "bits_per_raw_sample")
             case "${?}" in
                 0 ) debug "Source bit depth is ${source_bit_depth}" ;;
-                1 ) err "Cannot parse sample format of ${input}"; return 3 ;;
+                * ) err "Cannot parse sample format of ${input}"; return 3 ;;
             esac
         fi
 

@@ -172,7 +172,7 @@ function parse_arguments () {
                     0) debug "Parsed $(( _track_count++ + 1 ))-th track specification";;
                     1) err "Could not parse track start time";  return 3 ;;
                     2) err "Could not parse track end time";    return 3 ;;
-                    3) err "Unknown argument";                  return 2 ;;
+                    *) err "Unknown argument";                  return 2 ;;
                 esac
                 shift "${SHIFT}"
                 ;;
@@ -183,9 +183,9 @@ function parse_arguments () {
                 parse_common_arguments "${@}"
                 case "${?}" in
                     0 ) debug "Parsed common argument ${1}"; shift "${SHIFT}" ;;
-                    1 ) return 1  ;;
                     2 ) break     ;;
                     10) return 10 ;;
+                    * ) return 1  ;;
                 esac
                 ;;
             *)  # No more options

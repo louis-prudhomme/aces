@@ -157,7 +157,7 @@ function build_file_name () {
                 _token=$(get_tag_from_formatter "${_aggregated}")
                 case "${?}" in
                     0 ) ;;
-                    1 ) err "Wrong token ${_aggregated}"; return 2;;
+                    * ) err "Wrong token ${_aggregated}"; return 2;;
                 esac
                 
                 unset _aggregated
@@ -177,11 +177,11 @@ function build_file_name () {
                                 debug "Replacer detected but a value was present"
                                 _should_zap_till_closer=1 
                                 ;;
-                            "${TOKEN_COMPOSITION_CLOSER}" )
+                            * ) # closer, nothing left to handle
                                 ;;
                         esac
                         ;;
-                    1 ) # if tag comes up empty, check if a replacer is available
+                    * ) # if tag comes up empty, check if a replacer is available
                         # or insert the placeholder character
                         debug "Key ${_token} not found"
                         case "${_latest}" in
@@ -193,7 +193,7 @@ function build_file_name () {
                                 debug "Replacer detected, analyzing next token"
                                 _aggregated=""
                                 ;;
-                            "${TOKEN_COMPOSITION_CLOSER}" )
+                            * ) # closer, no alternative
                                 _tokens+=( "${placeholder}" )
                                 ;;
                         esac
@@ -259,9 +259,9 @@ function parse_arguments () {
                 parse_common_arguments "${@}"
                 case "${?}" in
                     0 ) debug "Parsed common argument ${1}"; shift "${SHIFT}" ;;
-                    1 ) return 1  ;;
                     2 ) break     ;;
                     10) return 10 ;;
+                    * ) return 1  ;;
                 esac
                 ;;
             *)  # No more options
@@ -355,7 +355,7 @@ function main () {
         music_data_to_dictionary "${RAW_MUSIC_FILE_STREAM[@]}" # into DICTIONARY
         case "${?}" in
             0) ;;
-            1) return 3 ;;
+            *) return 3 ;;
         esac
 
         # var DICTIONARY is referenced as input_stream_data
@@ -377,6 +377,7 @@ function main () {
             0 ) ;;
             3 ) err "Path exists but is a file rather than directory"; return 2 ;;
             4 ) err "Destination path contains forbidden characters";  return 2 ;;
+            * ) err "Unrecognized error";                              return 2 ;;
         esac
 
         # Move or copy file to destination

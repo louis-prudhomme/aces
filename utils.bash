@@ -219,7 +219,7 @@ function music_data_to_dictionary () {
         DICTIONARY+=( [${_key}]="${_value}" )
         case "${?}" in
             0) ;;
-            1) return 1 ;;
+            *) return 1 ;;
         esac
     done
 }
@@ -417,6 +417,7 @@ function check_input_argument () {
         0 ) ;;
         3 ) err "Path exists but is a file rather than directory";  return 3 ;;
         4 ) err "Input path contains forbidden characters";         return 1 ;;
+        * ) err "Unrecognized error";                               return 255 ;;
     esac
 
     # Folder permissions check
@@ -457,6 +458,7 @@ function check_output_argument () {
         2 ) log "Directory was not created";                        return 1 ;;
         3 ) err "Path exists but is a file rather than directory";  return 3 ;;
         4 ) err "Output path contains forbidden characters";        return 1 ;;
+        * ) err "Unrecognized error";                               return 255 ;;
     esac
 
     # Folder permissions check
