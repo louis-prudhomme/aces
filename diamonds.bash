@@ -31,10 +31,10 @@ declare -r -i DEFAULT_SHOULD_AVOID_LOSS=0
 declare -r -i MAX_BIT_RATE=512000
 declare -r BIT_RATE_MULTIPLIER_PER_CHANNELS="2" # can be a float
 declare -r -a ACCEPTED_TARGET_CONTAINERS=("flac" "ogg")
-declare -r -a ACCEPTED_BIT_DEPTHS=("8" "16" "24" "32" "64")
+declare -r -a ACCEPTED_BIT_DEPTHS=("16" "24" "32") # see footnote #4
 declare -r -a LOSSY_CODECS=("mp3" "mp2" "aac" "vorbis" "opus" "ac3" "wma" "libvorbis")
 declare -r -a LOSSLESS_CODECS=("flac" "alac" "dsf" "dst" "wmalossless" "truehd" "als")
-declare -r -A BIT_DEPTH_TO_SAMPLE_FMT=([16]=s16 [32]=s32 [64]=s64)
+
 declare -r -A CODEC_NAME_TO_FFMPEG_CODEC_ID=([opus]=libopus [flac]=flac)
 
 HELP_TEXT="Usage ${0} --input <DIRECTORY> --output <DIRECTORY> --codec <CODEC> [OPTIONS]...
@@ -86,7 +86,7 @@ declare -i target_repackaging_bit_rate
 #   source!                         *path* to source directory
 #   target!                         *path* to target directory
 #   target_container!               *container* to package source files to (FLAC or OGG)
-#   target_bit_depth?               *bit depth* to transcode source files with
+#   target_max_bit_depth?           *integer* representing the wanted max bit depth
 #   target_max_sample_rate?         *integer* representing the wanted sample rate
 #   target_bit_rate?                *integer* representing the wanted bit rate
 #   target_repackaging_bit_rate?    *integer* representing the wanted bit rate for repackaging
@@ -125,8 +125,8 @@ function parse_arguments() {
                 ;;
             -bd | --max-bit-depth)
                 if is_one_of "${2}" "${ACCEPTED_BIT_DEPTHS[@]}"; then
-                    target_bit_depth="${2}"
-                    readonly target_bit_depth
+                    target_max_bit_depth="${2}"
+                    readonly target_max_bit_depth
                     shift 2
                 else
                     err "Unsupported bit depth: ${2}"
@@ -226,7 +226,7 @@ function parse_arguments() {
 #   - checks if correctly set for mandatory arguments
 #   - sets defaults for optional arguments
 # Sets globals:
-#   target_bit_depth?       *sample format* to transcode source files with
+#   target_max_bit_depth?   *integer* representing the wanted max bit depth
 #   target_max_sample_rate? *integer* representing the wanted sample rate
 #   target_bit_rate?        *integer* representing the wanted quality
 #   target_rpkg_bit_depth?  *integer* representing the wanted quality
@@ -370,7 +370,7 @@ function get_sample_rate() {
 ################################################################################
 # Compute the final bit depth from the bit depth of a file and the one we desire.
 # Arguments:
-#   source!     *integer* bit depth of the source file
+#   source!     *integer* bit depth of the source file, "N/A" if ffprobe ignores it
 #   target!     *integer* bit depth of the target file
 # Returns:
 #   echoes      the final bit depth
@@ -379,7 +379,7 @@ function get_bit_depth() {
     local _source="${1}"
     local _target="${2}"
 
-    if [[ -z ${_source+x} ]]; then
+    if [[ ! ${_source} =~ ^[0-9]+$ ]]; then
         echo "${_target}"
     else
         if [[ ${_source} -gt ${_target} ]]; then
@@ -425,9 +425,10 @@ function get_bit_rate() {
 }
 
 ################################################################################
-# Compute the final sample format from the bit depth we desire.
+# Compute the final sample format from the bit depth we desire. The FLAC encoder
+# only supports s16 and s32, the latter being used for anything above 16 bits.
 # See:
-#   `ffprobe -sample_fmts` for available formats
+#   `ffmpeg -h encoder=flac` for available formats
 # Arguments:
 #   final_bit_depth!        *int* final bit depth of the target file
 # Returns:
@@ -435,7 +436,12 @@ function get_bit_rate() {
 ################################################################################
 function get_sample_fmt() {
     local _final_bit_depth="${1}"
-    echo "${BIT_DEPTH_TO_SAMPLE_FMT[${_final_bit_depth}]}"
+
+    if [[ ${_final_bit_depth} -gt 16 ]]; then
+        echo "s32"
+    else
+        echo "s16"
+    fi
 }
 
 ################################################################################
@@ -578,7 +584,7 @@ function main() {
             if [[ ${source_codec_type} == "lossy" ]]; then
                 final_bit_depth="${target_repackaging_bit_depth}"
             else
-                final_bit_depth=$(get_bit_depth "${source_bit_depth}" "${target_bit_depth}")
+                final_bit_depth=$(get_bit_depth "${source_bit_depth}" "${target_max_bit_depth}")
             fi
             # sample rate
             sample_rate=$(get_sample_rate "${source_sample_rate}" "${target_max_sample_rate}")
@@ -587,9 +593,12 @@ function main() {
             sample_fmt=$(get_sample_fmt "${final_bit_depth}")
             ffmpeg_cmd_flags+=(-sample_fmt "${sample_fmt}")
 
-            # footnote 4
-            if [[ ${final_bit_depth} -eq 24 ]]; then
-                ffmpeg_cmd_flags+=(-bits_per_raw_sample 24)
+            # see footnote #4
+            if [[ ${final_bit_depth} -gt 16 ]]; then
+                ffmpeg_cmd_flags+=(-bits_per_raw_sample "${final_bit_depth}")
+            fi
+            if [[ ${final_bit_depth} -gt 24 ]]; then
+                ffmpeg_cmd_flags+=(-strict experimental)
             fi
         elif [[ ${target_codec} == "opus" ]]; then
             source_channels=$(extract_music_file_data "channels")

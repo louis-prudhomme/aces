@@ -46,4 +46,6 @@ They should feature:
 
 # 4. bits_per_raw_sample 24
 
-FFMPEG FLAC encoder cannot encore in 24 bits due to technical limitations. Thus, it is necessary to use a 32 bits bit depth, but the `bits_per_raw_sample` allows to specify it further.
+The ffmpeg FLAC encoder only accepts two sample formats: `s16` and `s32`. There is no 24 bits sample format, so 24 bits audio is handed over as `s32`, and `bits_per_raw_sample` tells the encoder how many of these bits are meaningful.
+
+Above 24 bits, the encoder falls back to 24 bits unless `-strict experimental` is specified. Without it, 32 bits sources would silently lose precision. Beware that few players are able to read 32 bits FLAC files.
