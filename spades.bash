@@ -409,7 +409,7 @@ function check_arguments_validity() {
 #   2                   some tracks were skipped
 ################################################################################
 function main() {
-    local _extension="${source#*.}"
+    local _extension="${source##*.}"
     local -i _skipped_count=0
     for i in "${!list_titles[@]}"; do
         local _destination="${target}/${list_titles[${i}]}.${_extension}"
