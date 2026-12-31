@@ -1,0 +1,21 @@
+# Development only: running the scripts does not require mise.
+
+[tools]
+shellcheck = "0.12.0"
+shfmt = "3.15.0"
+
+[tasks.lint]
+description = "Check the scripts with ShellCheck and shfmt"
+run = ["shellcheck *.bash tests/*.bash", "shfmt -d *.bash tests/*.bash"]
+
+[tasks.format]
+description = "Format the scripts"
+run = "shfmt -w *.bash tests/*.bash"
+
+[tasks.test]
+description = "Run the scenarios, or only those matching the given names"
+run = "./tests/run.bash"
+
+[tasks.samples]
+description = "Download the samples ffmpeg cannot generate"
+run = "./tests/fetch_samples.bash"
