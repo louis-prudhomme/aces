@@ -252,6 +252,55 @@ function find_music_files () {
 }
 
 ################################################################################
+# Reserve a path to write to, so that nothing is ever overwritten. Paths are
+# remembered in order to detect collisions during dry runs as well.
+# Arguments:
+#   destination!    *path* which is about to be written
+# Returns:
+#   0               path is free
+#   1               path already exists or was already reserved
+################################################################################
+declare -A  CLAIMED_DESTINATIONS
+
+function claim_destination () {
+    local _destination="${1}"
+
+    if [[ -e ${_destination} || -L ${_destination} \
+       || -n ${CLAIMED_DESTINATIONS[${_destination}]+x} ]] ; then
+        return 1
+    fi
+    CLAIMED_DESTINATIONS[${_destination}]=1
+}
+
+################################################################################
+# Move or copy a file, depending on the move flag. The destination must have
+# been claimed beforehand (see claim_destination).
+# Arguments:
+#   input!              *path* of the file to transfer
+#   destination!        *path* to transfer it to
+#  +should_move_files!  *flag* indicating whether to move or copy files
+# Returns:
+#   0                   file was transferred
+#   1                   transfer failed, input was left untouched
+################################################################################
+function transfer_file () {
+    local _input="${1}"
+    local _destination="${2}"
+
+    if [[ ${should_move_files:?} -eq 1 ]] ; then
+        mv "${_input}" "${_destination}" && return 0
+    else
+        cp "${_input}" "${_destination}" && return 0
+    fi
+
+    # do not leave a truncated file behind
+    if [[ -f ${_input} ]] ; then
+        rm -f "${_destination}"
+    fi
+    return 1
+}
+
+################################################################################
 # Extract a piece of data about a music file value from the list of
 # available key/value.
 # Arguments:

@@ -7,6 +7,7 @@
 # 2     External issue (directory permission...)
 # 3     Cannot parse source file data
 # 4     Build-related problem
+# 5     Some files were skipped (destination already exists, failed copy...)
 
 # Safeguards
 #   -u not specified because of associative array use
@@ -331,6 +332,8 @@ function check_arguments_validity () {
 #   1                   no files in source
 #   2                   destination folder is a file
 #   3                   problem parsing file data
+#   4                   could not build file name
+#   5                   some files were skipped
 ################################################################################
 function main () {
     find_music_files "${source}"
@@ -342,6 +345,7 @@ function main () {
     fi
 
     music_files_handled_count=0
+    music_files_skipped_count=0
     # Heavy lifting
     for input in "${MUSIC_FILES[@]}" ; do
         debug "Probing ${input}"
@@ -376,18 +380,16 @@ function main () {
         esac
 
         # Move or copy file to destination
-        if [[ ${should_move_files:?} -eq 1 ]] ; then
-            if [[ ${is_dry_run:?} -eq 0 ]] ; then
-                mv "${input}" "${destination}"
-            fi
-            debug "Moved ${input} to ${destination}"
+        if ! claim_destination "${destination}" ; then
+            err "Skipped ${input}: ${destination} already exists"
+            (( music_files_skipped_count+=1 ))
+        elif [[ ${is_dry_run:?} -eq 0 ]] && ! transfer_file "${input}" "${destination}" ; then
+            err "Skipped ${input}: could not write ${destination}"
+            (( music_files_skipped_count+=1 ))
         else
-            if [[ ${is_dry_run} -eq 0 ]] ; then
-                cp "${input}" "${destination}"
-            fi
-            debug "Copied ${input} to ${destination}"
+            debug "Transferred ${input} to ${destination}"
+            log "Done !"
         fi
-        log "Done !"
 
         # Stats
         (( music_files_handled_count+=1 ))
@@ -399,7 +401,13 @@ function main () {
         unset destination
         unset raw_stream_data
     done
+
+    if [[ ${music_files_skipped_count} -gt 0 ]] ; then
+        err "${music_files_skipped_count} out of ${music_files_count} files were skipped and left untouched"
+        return 5
+    fi
     log "All done, congratulations!"
+    return 0
 }
 
 # Core
@@ -429,5 +437,6 @@ case "${?}" in
     2 ) err "Destination folder is a file";     exit 2;;
     3 ) err "Cannot parse source file data";    exit 3;;
     4 ) err "Builder-related error";            exit 4;;
+    5 ) err "Some files were skipped";          exit 5;;
     * ) err "Unrecognized error";               exit 255 ;;
 esac
