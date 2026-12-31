@@ -496,7 +496,7 @@ function main () {
         case "${?}" in
             0 ) ;;
             3 ) err "Path exists but is a file rather than directory"; return 2 ;;
-            4 ) err "Destination path contains forbidden characters";  return 1 ;;
+            4 ) err "Destination path contains forbidden characters";  return 2 ;;
         esac
 
         # Analyze existing music file

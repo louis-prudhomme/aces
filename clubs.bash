@@ -330,7 +330,7 @@ function check_arguments_validity () {
 # Returns:
 #   0                   completed transcoding
 #   1                   no files in source
-#   2                   destination folder is a file
+#   2                   cannot write to destination
 #   3                   problem parsing file data
 #   4                   could not build file name
 #   5                   some files were skipped
@@ -376,7 +376,7 @@ function main () {
         case "${?}" in
             0 ) ;;
             3 ) err "Path exists but is a file rather than directory"; return 2 ;;
-            4 ) err "Destination path contains forbidden characters";  return 1 ;;
+            4 ) err "Destination path contains forbidden characters";  return 2 ;;
         esac
 
         # Move or copy file to destination
@@ -434,7 +434,7 @@ main
 case "${?}" in
     0 ) ;;
     1 ) err "No files in source";               exit 0;;
-    2 ) err "Destination folder is a file";     exit 2;;
+    2 ) err "Cannot write to destination";      exit 2;;
     3 ) err "Cannot parse source file data";    exit 3;;
     4 ) err "Builder-related error";            exit 4;;
     5 ) err "Some files were skipped";          exit 5;;
