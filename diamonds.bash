@@ -497,7 +497,8 @@ function main () {
     # Heavy lifting
     for input in "${MUSIC_FILES[@]}" ; do
         # Compute destination folder
-        destination="${input/$source/$target}"
+        destination="${input#"${source}"}"
+        destination="${target}/${destination#/}"
         destination="${destination%.*}.${target_container}"
 
         destination_folder="$(dirname "${destination}")"
