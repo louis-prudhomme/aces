@@ -345,7 +345,7 @@ function get_target_encoder() {
 ################################################################################
 # Compute the final sample rate. If target sample rate is superior to source,
 # source sample rate is taken. Otherwise, target rate will be used.
-# If source sample rate is null, target sample rate is used.
+# If source sample rate is unknown, target sample rate is used.
 # Arguments:
 #   source!     *integer* sample rate of the source file in Hz
 #   target!     *integer* sample rate of the target file in Hz
@@ -356,8 +356,8 @@ function get_sample_rate() {
     local _source="${1}"
     local _target="${2}"
 
-    if [[ -z ${source+x} ]]; then
-        echo "${target}"
+    if [[ ! ${_source} =~ ^[0-9]+$ ]]; then
+        echo "${_target}"
     else
         if [[ ${_source} -gt ${_target} ]]; then
             echo "${_target}"
