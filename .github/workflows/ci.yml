@@ -1,0 +1,56 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: jdx/mise-action@v5
+      - run: mise run lint
+
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: jdx/mise-action@v5
+
+      - name: Install ffmpeg
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install --yes ffmpeg
+
+      # macOS ships Bash 3.2, which is too old for the scripts
+      - name: Install ffmpeg and Bash
+        if: runner.os == 'macOS'
+        run: brew install ffmpeg bash
+
+      - name: Show versions
+        run: |
+          bash --version | head -n 1
+          ffmpeg -version | head -n 1
+
+      - uses: actions/cache@v6
+        with:
+          path: tests/samples
+          key: samples-${{ hashFiles('tests/fetch_samples.bash') }}
+          enableCrossOsArchive: true
+      - run: mise run samples
+
+      - run: mise run test
