@@ -84,6 +84,25 @@ declare -i target_repackaging_bit_depth
 declare -i target_repackaging_bit_rate
 
 ################################################################################
+# Check that a bit depth is supported by the FLAC encoder (see footnote #4).
+# Arguments:
+#   option!     *string* name of the option, for the error message
+#   bit_depth!  *integer* to check
+# Returns:
+#   0           bit depth is supported
+#   1           bit depth is not supported
+################################################################################
+function check_bit_depth() {
+    local _option="${1}"
+    local _bit_depth="${2}"
+
+    if ! is_one_of "${_bit_depth}" "${ACCEPTED_BIT_DEPTHS[@]}"; then
+        err "Unsupported bit depth '${_bit_depth}' for ${_option}, FLAC only supports: $(printf "%s " "${ACCEPTED_BIT_DEPTHS[@]}")"
+        return 1
+    fi
+}
+
+################################################################################
 # Parse arguments from the command line and set global parameters.
 # Arguments:
 #   arguments!*             *array* of arguments from the command line
@@ -129,14 +148,10 @@ function parse_arguments() {
                 fi
                 ;;
             -bd | --max-bit-depth)
-                if is_one_of "${2}" "${ACCEPTED_BIT_DEPTHS[@]}"; then
-                    target_max_bit_depth="${2}"
-                    readonly target_max_bit_depth
-                    shift 2
-                else
-                    err "Unsupported bit depth: ${2}"
-                    return 2
-                fi
+                check_bit_depth "${1}" "${2:-}" || return 2
+                target_max_bit_depth="${2}"
+                readonly target_max_bit_depth
+                shift 2
                 ;;
             -rly | --rpkg-to-lossy)
                 should_avoid_loss=0
@@ -147,14 +162,10 @@ function parse_arguments() {
                 shift 1
                 ;;
             -rbd | --rpkg-bit-depth)
-                if is_one_of "${2}" "${ACCEPTED_BIT_DEPTHS[@]}"; then
-                    target_repackaging_bit_depth="${2}"
-                    readonly target_repackaging_bit_depth
-                    shift 2
-                else
-                    err "Unsupported bit depth: ${2}"
-                    return 2
-                fi
+                check_bit_depth "${1}" "${2:-}" || return 2
+                target_repackaging_bit_depth="${2}"
+                readonly target_repackaging_bit_depth
+                shift 2
                 ;;
             -sr | --max-sample-rate | --sample-rate)
                 if [[ ! "${2}" =~ ^[0-9]+$ ]]; then
