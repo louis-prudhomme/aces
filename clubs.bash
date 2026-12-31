@@ -362,7 +362,7 @@ function main () {
         destination=$(build_file_name)
         case "${?}" in
             0 ) ;;
-            1 ) err "Failed to build file name"; return 4 ;;
+            * ) err "Failed to build file name"; return 4 ;;
         esac
         destination="${target}/${destination}"
         log "Filename built: $destination"
