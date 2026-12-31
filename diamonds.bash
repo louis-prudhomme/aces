@@ -161,9 +161,9 @@ function parse_arguments() {
                 fi
 
                 if [[ ${2} -lt 44100 ]]; then
-                    log "Sample rate parameter inferior to 44.1 kHz can lead to information loss ${PROBABLY_MISTAKE}"
+                    warn "Sample rate parameter inferior to 44.1 kHz can lead to information loss ${PROBABLY_MISTAKE}"
                 elif [[ ${2} -gt 48000 ]]; then
-                    log "Sample rate parameter superior to 48 kHz will not be read be many services (ex: Sonos) ${PROBABLY_MISTAKE}"
+                    warn "Sample rate parameter superior to 48 kHz will not be read be many services (ex: Sonos) ${PROBABLY_MISTAKE}"
                 fi
 
                 target_max_sample_rate="${2}"
@@ -177,9 +177,9 @@ function parse_arguments() {
                 fi
 
                 if [[ ${2} -lt 64000 ]]; then
-                    log "Bit rates inferior to 64 kb/s can lead to audio distortion ${PROBABLY_MISTAKE}"
+                    warn "Bit rates inferior to 64 kb/s can lead to audio distortion ${PROBABLY_MISTAKE}"
                 elif [[ ${2} -gt 510000 ]]; then
-                    log "Bit rates superior to 510 kb/s are undefined behavior for Opus ${PROBABLY_MISTAKE}"
+                    warn "Bit rates superior to 510 kb/s are undefined behavior for Opus ${PROBABLY_MISTAKE}"
                 fi
 
                 target_bit_rate="${2}"
@@ -193,9 +193,9 @@ function parse_arguments() {
                 fi
 
                 if [[ ${2} -lt 64000 ]]; then
-                    log "Bit rates inferior to 64 kb/s can lead to audio distortion ${PROBABLY_MISTAKE}"
+                    warn "Bit rates inferior to 64 kb/s can lead to audio distortion ${PROBABLY_MISTAKE}"
                 elif [[ ${2} -gt 510000 ]]; then
-                    log "Bit rates superior to 510 kb/s are undefined behavior for Opus ${PROBABLY_MISTAKE}"
+                    warn "Bit rates superior to 510 kb/s are undefined behavior for Opus ${PROBABLY_MISTAKE}"
                 fi
 
                 target_repackaging_bit_rate="${2}"
@@ -272,16 +272,16 @@ function check_arguments_validity() {
 
     # Incompatibilities
     if [[ -n ${target_max_bit_depth+x} && "${target_container}" == "ogg" ]]; then
-        log "The max bit depth parameter is not supported with ${target_container}"
+        warn "The max bit depth parameter is not supported with ${target_container}"
     fi
     if [[ -n ${target_max_sample_rate+x} && "${target_container}" == "ogg" && ${should_avoid_loss} -eq 0 ]]; then
-        log "The max sample rate parameter is not supported with opus"
+        warn "The max sample rate parameter is not supported with opus"
     fi
     if [[ -n ${target_bit_rate+x} && "${target_container}" == "flac" ]]; then
-        log "The bitrate parameter is not supported with ${target_container}"
+        warn "The bitrate parameter is not supported with ${target_container}"
     fi
     if [[ -n ${target_repackaging_bit_depth+x} && "${target_container}" == "ogg" && ${should_avoid_loss} -eq 0 ]]; then
-        log "The repackaging bit depth parameter is not supported with opus"
+        warn "The repackaging bit depth parameter is not supported with opus"
     fi
 
     # Optional parameters

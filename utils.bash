@@ -61,6 +61,12 @@ function log() {
     fi
 }
 
+function warn() {
+    if [[ ${log_level:-1} -ge 1 ]]; then
+        echo "[Warn ]: ${*}" >&2
+    fi
+}
+
 function debug() {
     if [[ "${log_level:-1}" -eq 2 ]]; then
         echo "[Debug]: $(printf "%s " "${@}")" > /dev/tty
