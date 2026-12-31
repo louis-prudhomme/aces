@@ -210,10 +210,10 @@ function music_data_to_dictionary () {
           return 1
         fi
 
-        local _key="${_data%=*}"    # remove everything after the =
+        local _key="${_data%%=*}"   # remove everything after the first =
               _key="${_key,,}"      # all caps
               _key="${_key//[_ ]/}" # remove underscores and spaces
-        local _value="${_data#*=}"  # remove everything before the =
+        local _value="${_data#*=}"  # remove everything before the first =
 
         debug "Parsed data: '[${_key}]=${_value}'"
         DICTIONARY+=( [${_key}]="${_value}" )
