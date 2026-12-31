@@ -639,6 +639,12 @@ function main() {
             # sample rate
             sample_rate=$(get_sample_rate "${source_sample_rate}" "${target_max_sample_rate}")
             ffmpeg_cmd_flags+=(-ar "${sample_rate}")
+            if [[ ${source_sample_rate} -gt ${sample_rate} ]]; then
+                warn "${input}: sample rate reduced from ${source_sample_rate} to ${sample_rate} Hz, see --max-sample-rate"
+                if [[ ${should_move_files:?} -eq 1 ]]; then
+                    warn "${input}: the original will be deleted, because of --move"
+                fi
+            fi
             # sample fmt
             sample_fmt=$(get_sample_fmt "${final_bit_depth}")
             ffmpeg_cmd_flags+=(-sample_fmt "${sample_fmt}")
