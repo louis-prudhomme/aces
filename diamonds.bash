@@ -372,9 +372,34 @@ function get_sample_rate() {
 }
 
 ################################################################################
+# Compute the bit depth of a lossless file. ffprobe does not always know it, in
+# which case it is deduced from the sample format.
+# Arguments:
+#   raw_bit_depth!  *integer* bit depth according to ffprobe, or "N/A"
+#   sample_fmt!     *string* sample format of the source file
+# Returns:
+#   echoes      the bit depth
+################################################################################
+function get_source_bit_depth() {
+    local _raw_bit_depth="${1}"
+    local _sample_fmt="${2}"
+
+    if [[ ${_raw_bit_depth} =~ ^[0-9]+$ ]]; then
+        echo "${_raw_bit_depth}"
+        return 0
+    fi
+
+    case "${_sample_fmt}" in
+        u8*) echo "8" ;;
+        s16*) echo "16" ;;
+        *) echo "24" ;; # DSD is decoded to floats, 24 bits exceed its precision
+    esac
+}
+
+################################################################################
 # Compute the final bit depth from the bit depth of a file and the one we desire.
 # Arguments:
-#   source!     *integer* bit depth of the source file, "N/A" if ffprobe ignores it
+#   source!     *integer* bit depth of the source file
 #   target!     *integer* bit depth of the target file
 # Returns:
 #   echoes      the final bit depth
@@ -383,14 +408,10 @@ function get_bit_depth() {
     local _source="${1}"
     local _target="${2}"
 
-    if [[ ! ${_source} =~ ^[0-9]+$ ]]; then
+    if [[ ${_source} -gt ${_target} ]]; then
         echo "${_target}"
     else
-        if [[ ${_source} -gt ${_target} ]]; then
-            echo "${_target}"
-        else
-            echo "${_source}"
-        fi
+        echo "${_source}"
     fi
 }
 
@@ -569,11 +590,13 @@ function main() {
             esac
             source_bit_depth=$(extract_music_file_data "bits_per_raw_sample")
             case "${?}" in
-                0) debug "Source bit depth is ${source_bit_depth}" ;;
+                0) ;;
                 *)
-                    err "Cannot parse sample format of ${input}"; return 3
+                    err "Cannot parse bit depth of ${input}"; return 3
                     ;;
             esac
+            source_bit_depth=$(get_source_bit_depth "${source_bit_depth}" "${source_sample_fmt}")
+            debug "Source bit depth is ${source_bit_depth}"
         fi
 
         target_codec=$(get_target_encoder "${source_codec_type}" "${target_container}" "${should_avoid_loss}")
