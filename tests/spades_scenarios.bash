@@ -73,3 +73,66 @@ function test_spades_input() {
     run spades -o out -t B -s 0 -i
     check "missing value" "${STATUS}" 1
 }
+
+# Split in.mp3 following some CSV, which is interpreted by printf
+function split_csv() {
+    printf '%b' "${1}" > tracks.csv
+    STDIN=tracks.csv run spades -i in.mp3 -o out --csv "${@:2}"
+}
+
+# shellcheck disable=SC2016 # titles must not be expanded
+function test_spades_csv() {
+    mkdir out
+    tone in.mp3 -af "apad=whole_dur=20"
+
+    split_csv 'title,start,end\nIntro,0:00,\n"Hello, World",0:05,\n  Spaced  , 8s , 0:10 \n"Say ""Hi""",,12\nOutro,0:15'
+    check "every track is written" "${STATUS} $(count out)" "0 5"
+    check "titles are kept" "$(cd out && printf '%s|' *)" 'Hello, World.mp3|Intro.mp3|Outro.mp3|Say "Hi".mp3|Spaced.mp3|'
+
+    split_csv 'A,0,\nB,5,\nC,,\n' --dry-run -l 2
+    check "no time at all in the middle" "${STATUS}" 2
+    split_csv 'A,,\nB,5,7\nC,,9\nD,10,\n' --dry-run -l 2
+    check "missing times are computed" \
+        "$(grep -oE "'[A-D]': from .* to [0-9]{4,5}ms" tty.log | sed -E 's/20[0-9]{3}ms/END/' | tr '\n' '|')" \
+        "'A': from 0ms to 5000ms|'B': from 5000ms to 7000ms|'C': from 7000ms to 9000ms|'D': from 10000ms to END|"
+
+    split_csv '\xEF\xBB\xBFTitle,Start,End\r\n"A, B",0,2\r\n,,\r\n\r\nC,2,4\r\n' --dry-run
+    check "files from spreadsheets" "${STATUS} $(matches "Created out/A, B.mp3" tty.log) $(matches "Created" tty.log)" "0 1 2"
+    split_csv '12" Mix,0,2\n\xC3\x89t\xC3\xA9,2,4\n* $HOME `id`,4,6\n-n,6,7\n' --dry-run
+    check "special characters" "${STATUS} $(matches 'Created out/\(12" Mix\|Été\|\* $HOME `id`\|-n\).mp3' tty.log)" "0 4"
+
+    split_csv 'B,2,4\n' -t C -s 4 -e 6 --dry-run
+    check "along with other tracks" "${STATUS} $(matches "Created" tty.log)" "0 2"
+}
+
+function test_spades_csv_errors() {
+    mkdir out
+    tone in.mp3 -af "apad=whole_dur=20"
+
+    split_csv 'A,0,1\nHello, World,1,2\n'
+    check "too many columns" "${STATUS} $(matches "line 2: 4 columns" stderr.log)" "2 1"
+    split_csv 'A,0,1\n\n,1,2\n'
+    check "missing title" "${STATUS} $(matches "line 3: the title is missing" stderr.log)" "2 1"
+    split_csv 'A,0,1\nB,1:xx,2\n'
+    check "invalid start" "${STATUS} $(matches "line 2: could not parse start time '1:xx'" stderr.log)" "2 1"
+    split_csv 'A,0,1.5\n'
+    check "invalid end" "${STATUS} $(matches "line 1: could not parse end time '1.5'" stderr.log)" "2 1"
+    split_csv '"A,0,1\n'
+    check "missing quote" "${STATUS} $(matches "line 1: a double quote" stderr.log)" "2 1"
+    split_csv ''
+    check "empty file" "${STATUS} $(matches "No track specification" stderr.log)" "1 1"
+    split_csv 'title,start,end\n'
+    check "header only" "${STATUS}" 1
+    check "nothing is written" "$(count out)" 0
+}
+
+# The CSV must not be used as an answer, nor prevent from answering
+function test_spades_csv_prompt() {
+    tone in.mp3
+
+    split_csv 'A,0,1\n'
+    check "without terminal" "${STATUS} $(find . -name out)" "4 "
+    echo "y" > answers.txt
+    split_csv 'A,0,1\n'
+    check "with a terminal" "${STATUS} $(count out)" "0 1"
+}

@@ -14,26 +14,30 @@ declare -r SAMPLES_DIR="${TESTS_DIR}/samples"
 declare -i STATUS=0
 
 ################################################################################
-# Copy the scripts into the current folder. As they write to /dev/tty, which
-# can neither be captured nor is always available, redirect it to tty.log.
+# Copy the scripts into the current folder. As they use /dev/tty, which can
+# neither be captured nor is always available, redirect what they write to
+# tty.log, and what they read from answers.txt.
 ################################################################################
 function install_scripts() {
     export TTY_LOG="${PWD}/tty.log"
+    export TTY_ANSWERS="${PWD}/answers.txt"
 
     local _script
     for _script in "${PROJECT_DIR}"/*.bash; do
         # shellcheck disable=SC2016 # to be expanded by the scripts
-        sed -E 's#> ?/dev/tty#>> "${TTY_LOG}"#g' "${_script}" > "${_script##*/}"
+        sed -E -e 's#> ?/dev/tty#>> "${TTY_LOG}"#g' -e 's#< ?/dev/tty#< "${TTY_ANSWERS}"#g' "${_script}" > "${_script##*/}"
         chmod +x "${_script##*/}"
     done
 }
 
 ################################################################################
-# Run a script, without any input. Its outputs are written to stdout.log, stderr.log
+# Run a script, without any input unless STDIN is set. Its outputs are written to stdout.log, stderr.log
 # & tty.log.
 # Arguments:
 #   script!     *string* name of the script, without its extension
 #   args*       *array* arguments of the script
+# Uses globals:
+#   STDIN?      *path* of the file to use as standard input
 # Sets globals:
 #   STATUS      exit code of the script
 ################################################################################
@@ -43,7 +47,7 @@ function run() {
 
     : > tty.log
     # limit the CPU time, to interrupt infinite loops
-    (ulimit -t 30 && exec "${BASH}" "${_script}.bash" "${@}") > stdout.log 2> stderr.log < /dev/null
+    (ulimit -t 30 && exec "${BASH}" "${_script}.bash" "${@}") > stdout.log 2> stderr.log < "${STDIN:-/dev/null}"
     STATUS=${?}
 }
 

@@ -57,6 +57,21 @@ Invoke the script with the `input` and `output` parameters, as well as at least 
 $ ./spades.bash --input ~/Musics/To/Split.mp3 --output ~/Musics/Split --track "Title" --start "00:00" --end "50s"
 ```
 
+With many tracks, write them in a CSV file and pass it to the standard input with the `csv` option.
+
+```bash
+$ ./spades.bash --input ~/Musics/To/Split.mp3 --output ~/Musics/Split --csv < ~/Musics/tracks.csv
+```
+
+Each line holds a title, a start and an end. An empty start is the end of the previous track, and an empty end is the start of the next one (or the end of the file). The header is optional, and titles containing commas must be between double quotes.
+
+```csv
+title,start,end
+Intro,0:00,
+"Hello, World",3:45,
+Outro,7:10,9:30
+```
+
 ## Development
 
 Scripts must pass [ShellCheck](https://www.shellcheck.net/) (configured in `.shellcheckrc`) and be formatted with [shfmt](https://github.com/mvdan/sh) (configured in `.editorconfig`).
@@ -95,5 +110,4 @@ $ lefthook install
 
 - "rebuts" for `diamonds`
 - redact proper Shellguide
-- add read csv from stdin to spades
 - wrapper around youtube-dl ?

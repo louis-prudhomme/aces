@@ -34,10 +34,14 @@ declare -r -A DOTTED_TIME_COMPONENTS_IDENTIFIERS=([0]=s [1]=m [2]=h)
 # shellcheck disable=SC2034 # used through a nameref
 declare -r -A DOTTED_TIME_COMPONENTS_IDENTIFIERS_WITH_MS=([0]=ms [1]=s [2]=m [3]=h)
 
-HELP_TEXT="Usage ${0} --input <FILE> --output <DIRECTORY> <TRACK SPEC>+
+HELP_TEXT="Usage ${0} --input <FILE> --output <DIRECTORY> (<TRACK SPEC>+|--csv)
 Parameters:
     -i  --input <FILE>          *path* to input file which will be split
     -o  --output <DIRECTORY>    *path* to output folder, into which tracks will be created
+    -c  --csv                   *flag* to read tracks from stdin, as CSV: title,start,end
+                                Start and end are TIMEs, and can be left empty as below.
+                                Titles containing commas must be between double quotes.
+                                A title,start,end header is ignored.
 
 TRACK SPEC: --track <TITLE> (--start <TIME>|--end <TIME>)
     -t --track                  *string* which will be used as the track's title
@@ -143,6 +147,132 @@ function parse_track_declaration_argument() {
 }
 
 ################################################################################
+# Strip the whitespace around a string
+# Arguments:
+#   input!      *string* to strip
+################################################################################
+function trim() {
+    local _input="${1}"
+    _input="${_input#"${_input%%[![:space:]]*}"}"
+    _input="${_input%"${_input##*[![:space:]]}"}"
+    printf '%s\n' "${_input}"
+}
+
+################################################################################
+# Split a line of CSV into fields. Fields between double quotes can contain
+# commas, and double quotes if they are doubled, but no line break.
+# Arguments:
+#   line!       *string* to split
+# Global companion:
+#   CSV_FIELDS  use this global var to obtain the result afterwards.
+# Returns:
+#   0           situation nominal
+#   1           quotes are not balanced
+################################################################################
+declare -a CSV_FIELDS
+function parse_csv_line() {
+    local -r _quoted_field='^[[:space:]]*"(([^"]|"")*)"[[:space:]]*,(.*)$'
+    local -r _bare_field='^([^,]*),(.*)$'
+    local _rest="${1},"
+    local _field
+    CSV_FIELDS=()
+
+    while [[ -n ${_rest} ]]; do
+        if [[ ${_rest} =~ ${_quoted_field} ]]; then
+            _field="${BASH_REMATCH[1]//\"\"/\"}"
+            _rest="${BASH_REMATCH[3]}"
+        elif [[ ${_rest} =~ ^[[:space:]]*\" ]]; then
+            return 1
+        else
+            [[ ${_rest} =~ ${_bare_field} ]]
+            _field="${BASH_REMATCH[1]}"
+            _rest="${BASH_REMATCH[2]}"
+        fi
+        CSV_FIELDS+=("$(trim "${_field}")")
+    done
+}
+
+################################################################################
+# Read track declarations from stdin, as CSV. Stdin is then given back to the
+# terminal, if there is one, as the user might have to answer questions.
+# Sets globals:
+#   list_titles*        *array* of all track titles
+#   list_starts*        *array* of all track starts
+#   list_ends*          *array* of all track endings
+# Returns:
+#   0                   execution nominal
+#   1                   a line is invalid
+################################################################################
+function read_csv_tracks() {
+    local _line _start _end
+    local -i _line_number=0
+    local _is_first=1
+
+    if [[ -t 0 ]]; then
+        log "Reading tracks from the terminal, one title,start,end per line; finish with Ctrl+D"
+    fi
+
+    while IFS= read -r _line || [[ -n ${_line} ]]; do
+        ((_line_number += 1))
+        # spreadsheets add a byte order mark, carriage returns and empty rows
+        if [[ ${_line_number} -eq 1 ]]; then
+            _line="${_line#$'\xEF\xBB\xBF'}"
+        fi
+        _line="${_line%$'\r'}"
+        if [[ ${_line} =~ ^[[:space:],]*$ ]]; then
+            continue
+        fi
+
+        if ! parse_csv_line "${_line}"; then
+            err "CSV line ${_line_number}: a double quote is missing or misplaced"
+            return 1
+        fi
+        if [[ ${_is_first} -eq 1 ]]; then
+            _is_first=0
+            if [[ ${CSV_FIELDS[*],,} =~ ^title[[:space:]]start([[:space:]]end)?$ ]]; then
+                debug "Ignored the CSV header"
+                continue
+            fi
+        fi
+        if [[ ${#CSV_FIELDS[@]} -gt 3 ]]; then
+            err "CSV line ${_line_number}: ${#CSV_FIELDS[@]} columns instead of 3; put titles containing commas between double quotes"
+            return 1
+        fi
+        if [[ -z ${CSV_FIELDS[0]} ]]; then
+            err "CSV line ${_line_number}: the title is missing"
+            return 1
+        fi
+
+        _start=""
+        if [[ -n ${CSV_FIELDS[1]} ]]; then
+            if ! parse_time_formats "${CSV_FIELDS[1]}"; then
+                err "CSV line ${_line_number}: could not parse start time '${CSV_FIELDS[1]}'"
+                return 1
+            fi
+            _start="${MILLISECONDS}"
+        fi
+        _end=""
+        if [[ -n ${CSV_FIELDS[2]} ]]; then
+            if ! parse_time_formats "${CSV_FIELDS[2]}"; then
+                err "CSV line ${_line_number}: could not parse end time '${CSV_FIELDS[2]}'"
+                return 1
+            fi
+            _end="${MILLISECONDS}"
+        fi
+
+        list_titles+=("${CSV_FIELDS[0]}")
+        list_starts+=("${_start}")
+        list_ends+=("${_end}")
+        debug "Parsed '${CSV_FIELDS[0]}' from CSV line ${_line_number}"
+    done
+
+    # opening it fails when there is no terminal
+    if [[ ! -t 0 ]] && (: < /dev/tty) 2> /dev/null; then
+        exec < /dev/tty
+    fi
+}
+
+################################################################################
 # Parse arguments.
 #   args*       *array* containing parameters and options
 # Error codes:
@@ -150,6 +280,7 @@ function parse_track_declaration_argument() {
 #   1           error while parsing common argument
 #   2           unknown argument
 #   3           could not parse track time specification
+#   4           could not read tracks from the CSV
 ################################################################################
 function parse_arguments() {
     declare -i _track_count=0
@@ -180,6 +311,10 @@ function parse_arguments() {
                         ;;
                 esac
                 shift "${SHIFT}"
+                ;;
+            -c | --csv)
+                read_csv_tracks || return 4
+                shift
                 ;;
             --) # End of all options
                 break
@@ -456,6 +591,9 @@ case "${?}" in
         ;;
     3)
         err "Could not parse time specification"; exit 2
+        ;;
+    4)
+        err "Could not read tracks from the CSV"; exit 2
         ;;
     10)
         debug "Help was displayed"; exit 0

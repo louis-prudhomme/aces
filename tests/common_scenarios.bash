@@ -91,12 +91,13 @@ function test_common_readme_examples() {
     tone "${HOME}/Musics/To/Transcode/a.mp3"
     tone "${HOME}/Musics/To/Organize/a.flac"
     tone "${HOME}/Musics/To/Split.mp3" -af "apad=whole_dur=60"
+    printf 'title,start,end\n"Hello, World",0:10,\nOutro,0:20,0:30\n' > "${HOME}/Musics/tracks.csv"
 
     while read -r _command; do
         (eval "${_command}") > stdout.log 2> stderr.log < /dev/null
         check "${_command}" "${?}" 0
         ((_examples += 1))
     done < <(sed -n -E 's#^\$ (\./(clubs|diamonds|spades)\.bash .*)#\1#p' "${PROJECT_DIR}/README.md")
-    check "every script has an example" "${_examples}" 3
-    check "files are created" "$(count home/Musics/Transcoded home/Musics/Organized home/Musics/Split)" 3
+    check "every script has an example" "${_examples}" 4
+    check "files are created" "$(count home/Musics/Transcoded home/Musics/Organized home/Musics/Split)" 5
 }
