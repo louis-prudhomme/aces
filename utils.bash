@@ -302,10 +302,15 @@ function claim_destination() {
     local _destination="${1}"
 
     if [[ -e ${_destination} || -L ${_destination}
-        || -n ${CLAIMED_DESTINATIONS[${_destination}]+x} ]]; then
+        || ${CLAIMED_DESTINATIONS[${_destination}]:-0} -eq 1 ]]; then
         return 1
     fi
     CLAIMED_DESTINATIONS[${_destination}]=1
+}
+
+# Give up a path reserved with claim_destination, to which nothing was written
+function release_destination() {
+    CLAIMED_DESTINATIONS[${1}]=0
 }
 
 ################################################################################
@@ -365,6 +370,30 @@ function extract_music_file_data() {
     fi
 
     return 1
+}
+
+################################################################################
+# Make a path absolute and resolve its links, even if it does not exist yet.
+# Arguments:
+#   path!           *path* to resolve
+# Returns:
+#   echoes          absolute path
+################################################################################
+function resolve_path() {
+    local _existing="${1}"
+    local _missing=""
+
+    while [[ ! -d ${_existing} ]]; do
+        _missing="/${_existing##*/}${_missing}"
+        if [[ ${_existing} == */* ]]; then
+            _existing="${_existing%/*}"
+            _existing="${_existing:-/}"
+        else
+            _existing="."
+        fi
+    done
+    _existing=$(cd "${_existing}" && pwd -P)
+    echo "${_existing}${_missing}"
 }
 
 ################################################################################

@@ -100,6 +100,71 @@ function test_diamonds_failures_and_leftovers() {
     check "interrupted file is done again" "${STATUS} $(count in) $(ls out)" "0 0 a.ogg"
 }
 
+# shellcheck disable=SC2016 # expanded by the fake ffmpeg
+function test_diamonds_rejects() {
+    mkdir -p in/sub out bin
+    tone in/a.flac
+    tone in/z.flac
+    tone in/sub/crash.mp3
+    echo "not music" > in/c.mp3
+    echo "not music" > "in/sub/b [1].mp3"
+    cp -R in original
+    # ffmpeg fails on some files, after having written something
+    printf '#!%s\n[[ "${*}" != *crash* ]] || { echo x > "${!#}"; exit 1; }\nexec "%s" "${@}"\n' \
+        "${BASH}" "$(command -v ffmpeg)" > bin/ffmpeg
+    chmod +x bin/ffmpeg
+    local PATH="${PWD}/bin:${PATH}"
+
+    run diamonds -i in -o out --rejects bad --dry-run
+    check "dry run" "${STATUS} $(count out) $(find . -name bad)" "6 0 "
+    run diamonds -i in -o out
+    check "without the option, stops" "$((STATUS == 3 || STATUS == 4)) $(find . -name bad)" "1 "
+
+    rm -rf out && mkdir out
+    run diamonds -i in -o out --rejects bad
+    check "rejects are reported" "${STATUS} $(matches "3 out of 5 files were rejected" stderr.log)" "6 1"
+    check "other files are transcoded" "$(count out) $(codec out/a.ogg) $(codec out/z.ogg)" "2 opus opus"
+    check "rejects are copied" "$(count bad) $(same in/sub/crash.mp3 bad/sub/crash.mp3)" "3 same"
+    check "originals are left in place" "$(diff -r in original && echo same)" "same"
+
+    rm -rf out && mkdir out
+    run diamonds -i in -o out --rejects bad --move
+    check "existing rejects are not replaced" "${STATUS} $(count in) $(count bad)" "6 3 3"
+    rm -rf bad
+    run diamonds -i in -o out --rejects bad/new/ --move
+    check "rejects are moved" "${STATUS} $(count in) $(count bad/new)" "6 0 3"
+    check "moved rejects are intact" "$(same original/sub/crash.mp3 bad/new/sub/crash.mp3) $(same original/c.mp3 bad/new/c.mp3)" "same same"
+}
+
+# A reject must not prevent a valid file of the same name from being transcoded
+# shellcheck disable=SC2016 # expanded by the fake find
+function test_diamonds_rejects_same_name() {
+    mkdir in out bin
+    echo "not music" > in/a.flac
+    tone in/a.mp3
+    # the order of the files is not guaranteed otherwise
+    printf '#!/bin/sh\n"%s" "${@}" | sort\n' "$(command -v find)" > bin/find
+    chmod +x bin/find
+    local PATH="${PWD}/bin:${PATH}"
+
+    run diamonds -i in -o out --rejects bad
+    check "valid file is transcoded" "${STATUS} $(codec out/a.ogg) $(ls bad)" "6 opus a.flac"
+}
+
+function test_diamonds_rejects_folder() {
+    local _folder
+    mkdir in out
+    tone in/a.mp3
+    touch file
+
+    for _folder in in ./in/ in/bad "${PWD}/in/new/bad" out ../"${PWD##*/}"/out file "b?d" ""; do
+        run diamonds -i in -o out --rejects "${_folder}"
+        check "'${_folder#"${PWD}"}' is refused" "${STATUS} $(count out)" "1 0"
+    done
+    run diamonds -i in -o out --rejects in_bad
+    check "no folder without rejects" "${STATUS} $(count out) $(find . -name in_bad)" "0 1 "
+}
+
 function test_diamonds_paths() {
     mkdir "in [2020]" out "R&B" both
     tone "in [2020]/a.mp3"

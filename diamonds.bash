@@ -8,6 +8,8 @@
 # 3     Source stream issue
 # 4     Ffmpeg-related problem
 # 5     Some files were skipped (destination already exists, failed copy...)
+# 6     Some files were rejected (see --rejects)
+# 130   Interrupted with Ctrl+C
 
 # Safeguards
 #   -e not specified to allow proper error management
@@ -49,6 +51,8 @@ Parameters:
                                         OGG  => opus (or flac for lossy sources, with -rls)
                                     Files which already comply are copied as is.
                                     (default: ${DEFAULT_TARGET_CONTAINER}).
+    -rj   --rejects <DIRECTORY>     Folder into which files which cannot be handled are set aside, instead
+                                    of stopping at the first one. They are copied, or moved with --move.
     -bd   --max-bit-depth <DEPTH>   Max bit depth. When transcoding to flac from a lossless codec,
                                     the bit depth will be capped to this value.
                                     Must be one of $(printf "%s " "${ACCEPTED_BIT_DEPTHS[@]}")(default: ${DEFAULT_MAX_BIT_DEPTH}).
@@ -75,6 +79,7 @@ readonly HELP_TEXT
 ## Once set, they should be read-only
 declare source
 declare target
+declare rejects
 declare target_container
 declare -i target_max_bit_depth
 declare -i target_max_sample_rate
@@ -109,6 +114,7 @@ function check_bit_depth() {
 # Sets globals:
 #   source!                         *path* to source directory
 #   target!                         *path* to target directory
+#   rejects?                        *path* to the directory for files which cannot be handled
 #   target_container!               *container* to package source files to (FLAC or OGG)
 #   target_max_bit_depth?           *integer* representing the wanted max bit depth
 #   target_max_sample_rate?         *integer* representing the wanted sample rate
@@ -135,6 +141,14 @@ function parse_arguments() {
                 ;;
             -o | --output)
                 target="${2}"
+                shift 2
+                ;;
+            -rj | --rejects)
+                if [[ -z ${2:-} ]]; then
+                    err "The rejects parameter requires a folder"
+                    return 2
+                fi
+                rejects="${2}"
                 shift 2
                 ;;
             -c | --container)
@@ -238,6 +252,43 @@ function parse_arguments() {
 }
 
 ################################################################################
+# Check the folder for rejects, which is only created when needed.
+# Uses globals:
+#   source!     *path* to source directory
+#   target!     *path* to target directory
+#   rejects!    *path* to check
+# Returns:
+#   0           folder can be used
+#   1           folder is invalid
+################################################################################
+function check_rejects_argument() {
+    rejects=$(remove_trailing_slash "${rejects}")
+    if [[ ${rejects} =~ [${FOLDER_FORBIDDEN_CHARS}] ]]; then
+        err "Rejects path contains forbidden characters"
+        return 1
+    fi
+    if [[ -e ${rejects} && (! -d ${rejects} || ! -w ${rejects}) ]]; then
+        err "Rejects path must be a folder with WRITE permissions (${rejects})"
+        return 1
+    fi
+
+    local _resolved_source _resolved_target _resolved_rejects
+    _resolved_source=$(resolve_path "${source}")
+    _resolved_target=$(resolve_path "${target}")
+    _resolved_rejects=$(resolve_path "${rejects}")
+    # rejects would be handled again by the next run
+    if [[ "${_resolved_rejects}/" == "${_resolved_source%/}/"* ]]; then
+        err "Rejects folder cannot be inside the input folder (${rejects})"
+        return 1
+    fi
+    # rejects would pass for transcoded files
+    if [[ ${_resolved_rejects} == "${_resolved_target}" ]]; then
+        err "Rejects folder cannot be the output folder (${rejects})"
+        return 1
+    fi
+}
+
+################################################################################
 # Performs operations on global arguments:
 #   - checks if correctly set for mandatory arguments
 #   - sets defaults for optional arguments
@@ -276,6 +327,11 @@ function check_arguments_validity() {
         *) return ${?} ;;
     esac
     readonly target
+
+    if [[ -n ${rejects+x} ]]; then
+        check_rejects_argument || return 1
+        readonly rejects
+    fi
 
     if [[ -z ${should_avoid_loss+x} ]]; then
         should_avoid_loss="${DEFAULT_SHOULD_AVOID_LOSS}"
@@ -482,6 +538,19 @@ function get_sample_fmt() {
 }
 
 ################################################################################
+# Compute the path of a transcoded file, relatively to the source & target.
+# Arguments:
+#   input!      *path* of the source file
+# Returns:
+#   echoes      path of the transcoded file
+################################################################################
+function get_destination() {
+    local _destination="${1#"${source}"}"
+    _destination="${target}/${_destination#/}"
+    echo "${_destination%.*}.${target_container}"
+}
+
+################################################################################
 # Transcode a music file to the prescribed codec, or copy it if it complies.
 # Arguments:
 #   input!      *path* of the file to handle
@@ -502,9 +571,7 @@ function handle_music_file() {
     local final_bit_depth final_bit_rate sample_rate sample_fmt
 
     # Compute destination folder
-    destination="${input#"${source}"}"
-    destination="${target}/${destination#/}"
-    destination="${destination%.*}.${target_container}"
+    destination=$(get_destination "${input}")
 
     # Transcode to a temporary file, so that an interrupted run never leaves
     # a truncated file which would pass for a finished one
@@ -704,6 +771,42 @@ function handle_music_file() {
 }
 
 ################################################################################
+# Set aside a file which cannot be handled, keeping its path relative to the
+# source. If there is already such a file, the rejected one is left in place.
+# Arguments:
+#   input!      *path* of the file to set aside
+# Uses globals:
+#  +source!
+#  +rejects!
+# Returns:
+#   0           file was set aside, or left in place
+#   1           cannot write to the rejects folder
+################################################################################
+function reject_music_file() {
+    local _input="${1}"
+    local _transcoded
+    local _destination="${_input#"${source}"}"
+
+    # another file might be transcoded to this path
+    _transcoded=$(get_destination "${_input}")
+    release_destination "${_transcoded}"
+
+    _destination="${rejects}/${_destination#/}"
+
+    if ! claim_destination "${_destination}"; then
+        err "Rejected ${_input}: left in place, as ${_destination} already exists"
+        return 0
+    fi
+    if [[ ${is_dry_run:?} -eq 0 ]]; then
+        if ! mkdir -p "${_destination%/*}" || ! transfer_file "${_input}" "${_destination}"; then
+            err "Could not write ${_destination}"
+            return 1
+        fi
+    fi
+    err "Rejected ${_input}: set aside in ${_destination}"
+}
+
+################################################################################
 # Does the heavy lifting. Will find and transcode music files to the prescribed
 # codec using specified parameters
 # Parameters
@@ -716,6 +819,7 @@ function handle_music_file() {
 #  +should_avoid_loss!
 #  +target_repackaging_bit_depth!
 #  +target_repackaging_bit_rate!
+#  +rejects?
 # Returns:
 #   0                   completed transcoding
 #   1                   no files in source
@@ -723,6 +827,7 @@ function handle_music_file() {
 #   3                   cannot parse source stream data
 #   4                   ffmpeg-related error
 #   5                   some files were skipped
+#   6                   some files were rejected
 ################################################################################
 function main() {
     find_music_files "${source}"
@@ -736,14 +841,24 @@ function main() {
 
     music_files_handled_count=0
     music_files_skipped_count=0
+    music_files_rejected_count=0
+    # An interrupted ffmpeg fails: do not take its input for a reject
+    trap 'rm -f "${partial_destination:-}"; exit 130' INT
     # Heavy lifting
     for input in "${MUSIC_FILES[@]}"; do
         handle_music_file "${input}"
-        case "${?}" in
+        local -i _status=${?}
+        case "${_status}" in
             0) ;;
             2) return 2 ;;
-            3) return 3 ;;
-            4) return 4 ;;
+            3 | 4)
+                if [[ -z ${rejects+x} ]]; then
+                    return "${_status}"
+                fi
+                reject_music_file "${input}" || return 2
+                ((music_files_rejected_count += 1))
+                continue
+                ;;
             *)
                 ((music_files_skipped_count += 1))
                 continue
@@ -757,6 +872,12 @@ function main() {
 
     if [[ ${music_files_skipped_count} -gt 0 ]]; then
         err "${music_files_skipped_count} out of ${music_files_count} files were skipped and left untouched"
+    fi
+    if [[ ${music_files_rejected_count} -gt 0 ]]; then
+        err "${music_files_rejected_count} out of ${music_files_count} files were rejected, see ${rejects}"
+        return 6
+    fi
+    if [[ ${music_files_skipped_count} -gt 0 ]]; then
         return 5
     fi
     log "All done, congratulations!"
@@ -817,6 +938,9 @@ case "${?}" in
         ;;
     5)
         err "Some files were skipped"; exit 5
+        ;;
+    6)
+        err "Some files were rejected"; exit 6
         ;;
     *)
         err "Unrecognized error"; exit 255

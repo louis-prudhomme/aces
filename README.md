@@ -37,6 +37,8 @@ $ ./diamonds.bash --input ~/Musics/To/Transcode --output ~/Musics/Transcoded --c
 
 **WARNING**: the script stops at the first file it cannot handle. This is notably the case of files which crash ffmpeg.
 
+To go on instead, pass a folder with the `rejects` option: these files are set aside there, and the script exits with code 6. They are copied, or moved with `--move`. During a dry run, files are only probed, so those which crash ffmpeg are not detected.
+
 ### Clubs
 
 Helps you sort music files in your filesystem, according to their music tags.
@@ -108,6 +110,5 @@ $ lefthook install
 
 # TODOs
 
-- "rebuts" for `diamonds`
 - redact proper Shellguide
 - wrapper around youtube-dl ?
