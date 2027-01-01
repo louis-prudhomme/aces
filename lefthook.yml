@@ -1,0 +1,13 @@
+# Checks run before each commit, once enabled with `lefthook install`.
+# Only the staged scripts are checked: the scenarios are left to the CI.
+
+pre-commit:
+  parallel: true
+  jobs:
+    - name: shellcheck
+      glob: "*.bash"
+      run: shellcheck {staged_files}
+
+    - name: shfmt
+      glob: "*.bash"
+      run: shfmt -d {staged_files}
