@@ -107,8 +107,3 @@ $ mise run samples
 ```bash
 $ lefthook install
 ```
-
-# TODOs
-
-- redact proper Shellguide
-- wrapper around youtube-dl ?
