@@ -244,12 +244,14 @@ function parse_dotted_time_components() {
         ((_opposite = i - _time_components_count + 1))
         _opposite="${_opposite#-}"
 
-        # shellcheck disable=SC2001 # stripping every leading zero requires a regex
-        _component=$(sed 's/^0*//' <<< "${_time_components[${_opposite}]}")
-        if [[ ! ${_component} =~ ^[0-9]+$ ]]; then
-            debug "${_component} is not a number"
+        # readarray keeps the newline added by the here-string
+        local _amount="${_time_components[${_opposite}]%$'\n'}"
+        if [[ ! ${_amount} =~ ^[0-9]+$ ]]; then
+            debug "${_amount} is not a number"
             return 2
         fi
+        # leading zeros would otherwise denote an octal number
+        _component=$((10#${_amount}))
         local _unit=${_identifiers[${i}]}
         local _multiplier=${TO_MILLISECONDS_MULTIPLIERS[${_unit}]}
         debug "Recognized unit '${_unit}' (x${_multiplier})"
@@ -285,7 +287,7 @@ function parse_time_formats() {
     # simple time
     if [[ ${_subject} =~ ^[0-9]+$ ]]; then
         local _multiplier=${TO_MILLISECONDS_MULTIPLIERS["s"]}
-        ((MILLISECONDS = _subject * _multiplier))
+        ((MILLISECONDS = 10#${_subject} * _multiplier))
         _time_format="simple time"
     # dotted time
     elif [[ ${_subject} =~ : ]]; then
@@ -301,7 +303,7 @@ function parse_time_formats() {
         local _quantum=${BASH_REMATCH[1]}
         local _unit=${BASH_REMATCH[2]}
         local _multiplier=${TO_MILLISECONDS_MULTIPLIERS[${_unit}]}
-        ((MILLISECONDS = _quantum * _multiplier))
+        ((MILLISECONDS = 10#${_quantum} * _multiplier))
         _time_format="united time"
     else
         return 3

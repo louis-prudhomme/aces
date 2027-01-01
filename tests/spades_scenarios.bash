@@ -40,6 +40,23 @@ function test_spades_options_after_tracks() {
     check "unknown options are rejected" "${STATUS}" 1
 }
 
+function test_spades_times() {
+    local _time
+    local -A _expected=([9]=9000 [08]=8000 [010]=10000 [08s]=8000 [1500ms]=1500
+        ["0:09"]=9000 ["1:08"]=68000 ["00:01:10"]=70000 ["00:00:02:500"]=2500)
+    mkdir out
+    tone in.mp3
+
+    for _time in "${!_expected[@]}"; do
+        run spades -i in.mp3 -o out -t A -s 0 -e "${_time}" -l 2 --dry-run
+        check "${_time} is understood" "${STATUS} $(matches "from 0ms to ${_expected[${_time}]}ms" tty.log)" "0 1"
+    done
+    for _time in abc 2.5 1:xx 1:2a 1:02.5 1: 1:2:3:4:5; do
+        run spades -i in.mp3 -o out -t A -s 0 -e "${_time}" --dry-run
+        check "${_time} is rejected" "${STATUS} $(matches "Could not parse track end time" stderr.log)" "2 1"
+    done
+}
+
 function test_spades_input() {
     mkdir -p out dotted.dir
     tone dotted.dir/a.mp3
