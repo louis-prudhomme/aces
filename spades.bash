@@ -45,6 +45,7 @@ Parameters:
 
 TRACK SPEC: --track <TITLE> (--start <TIME>|--end <TIME>)
     -t --track                  *string* which will be used as the track's title
+                                Slashes are replaced with dashes in the file name.
     -s --start                  *TIME* of start of track ; optional if --end is specified.
                                 If absent, the previous track end time will be taken.
                                 If first track, 0 will be taken.
@@ -545,7 +546,8 @@ function main() {
     local _extension="${source##*.}"
     local -i _skipped_count=0
     for i in "${!list_titles[@]}"; do
-        local _destination="${target}/${list_titles[${i}]}.${_extension}"
+        # a slash would denote a folder
+        local _destination="${target}/${list_titles[${i}]//\//-}.${_extension}"
 
         if ! claim_destination "${_destination}"; then
             err "Skipped '${list_titles[${i}]}': ${_destination} already exists"

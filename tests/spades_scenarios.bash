@@ -14,6 +14,19 @@ function test_spades_does_not_overwrite() {
     check "clean split" "${STATUS} $(count out)" "0 3"
 }
 
+function test_spades_slashes() {
+    mkdir out
+    tone in.mp3 -af "apad=whole_dur=10"
+
+    run spades -i in.mp3 -o out -t "AC/DC" -s 0 -e 1 -t "/A//B/" -s 1 -e 2 -t "../C" -s 2 -e 3
+    check "slashes in titles" "${STATUS} $(count out/AC-DC.mp3 out/-A--B-.mp3 out/..-C.mp3)" "0 3"
+    check "nothing is written elsewhere" "$(count . -name "*.mp3")" 4
+    split_csv 'D/E,3,4\n'
+    check "slashes in a CSV" "${STATUS} $(count out/D-E.mp3)" "0 1"
+    run spades -i in.mp3 -o out -t "F/G" -s 0 -e 1 -t "F-G" -s 1 -e 2
+    check "same name once replaced" "${STATUS} $(count out/F-G.mp3)" "5 1"
+}
+
 function test_spades_length() {
     local _extension
     mkdir out
