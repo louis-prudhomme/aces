@@ -482,6 +482,228 @@ function get_sample_fmt() {
 }
 
 ################################################################################
+# Transcode a music file to the prescribed codec, or copy it if it complies.
+# Arguments:
+#   input!      *path* of the file to handle
+# Uses globals: see main
+# Returns:
+#   0                   file was handled
+#   2                   cannot write to destination
+#   3                   cannot parse source stream data
+#   4                   ffmpeg-related error
+#   5                   file was skipped, as the destination already exists
+################################################################################
+function handle_music_file() {
+    local input="${1}"
+    local destination destination_folder partial_destination
+    local source_container source_codec source_codec_type source_profile
+    local source_sample_rate source_sample_fmt source_bit_depth source_channels
+    local target_codec formatted_target_codec formatted_cmd_parameters
+    local final_bit_depth final_bit_rate sample_rate sample_fmt
+
+    # Compute destination folder
+    destination="${input#"${source}"}"
+    destination="${target}/${destination#/}"
+    destination="${destination%.*}.${target_container}"
+
+    # Transcode to a temporary file, so that an interrupted run never leaves
+    # a truncated file which would pass for a finished one
+    partial_destination="${destination%.*}.part.${target_container}"
+
+    # a.flac and a.mp3 would both be transcoded to the same file
+    if ! claim_destination "${destination}"; then
+        err "Skipped ${input}: ${destination} already exists"
+        return 5
+    fi
+
+    destination_folder="$(dirname "${destination}")"
+    check_path_exists_and_is_directory "${destination_folder}"
+    case "${?}" in
+        0) ;;
+        3)
+            err "Path exists but is a file rather than directory"; return 2
+            ;;
+        4)
+            err "Destination path contains forbidden characters"; return 2
+            ;;
+        *)
+            err "Unrecognized error"; return 2
+            ;;
+    esac
+
+    # Analyze existing music file
+    debug "Probing ${input}"
+
+    ffprobe_music_file "${input}"                          # into RAW_MUSIC_FILE_STREAM
+    music_data_to_dictionary "${RAW_MUSIC_FILE_STREAM[@]}" # into DICTIONARY
+    case "${?}" in
+        0) ;;
+        *) return 3 ;;
+    esac
+    # var DICTIONARY is referenced as input_stream_data
+    local -n "input_stream_data=DICTIONARY"
+
+    # Base info
+    source_container="${input##*.}"
+    if [[ ${source_container} == "opus" ]]; then
+        source_container="ogg" # .opus files are OGG containers
+    fi
+    source_codec=$(extract_music_file_data "codec_name")
+    case "${?}" in
+        0) debug "Source codec is ${source_codec}" ;;
+        *)
+            err "Cannot parse codec of ${input}"; return 3
+            ;;
+    esac
+
+    source_profile=$(extract_music_file_data "profile")
+    if is_one_of "${source_codec}" "${LOSSLESS_CODECS[@]}"; then
+        source_codec_type="lossless"
+    elif [[ ${source_codec} == "dts" && ${source_profile} == "DTS-HD MA"* ]]; then
+        source_codec_type="lossless" # unlike every other DTS profile
+    elif is_one_of "${source_codec}" "${LOSSY_CODECS[@]}"; then
+        source_codec_type="lossy"
+    else
+        err "Codec ${source_codec} could not be profiled."
+        return 3
+    fi
+    debug "${source_codec} is ${source_codec_type}"
+
+    # Sample Rate
+    source_sample_rate=$(extract_music_file_data "sample_rate")
+    case "${?}" in
+        0) debug "Source sample rate is ${source_sample_rate} Hz" ;;
+        *)
+            err "Cannot parse sample rate of ${input}"; return 3
+            ;;
+    esac
+
+    # For lossless codecs, sample format
+    if [[ ${source_codec_type} == "lossless" ]]; then
+        source_sample_fmt=$(extract_music_file_data "sample_fmt")
+        case "${?}" in
+            0) debug "Source sample format is ${source_sample_fmt}" ;;
+            *)
+                err "Cannot parse sample format of ${input}"; return 3
+                ;;
+        esac
+        source_bit_depth=$(extract_music_file_data "bits_per_raw_sample")
+        case "${?}" in
+            0) ;;
+            *)
+                err "Cannot parse bit depth of ${input}"; return 3
+                ;;
+        esac
+        source_bit_depth=$(get_source_bit_depth "${source_bit_depth}" "${source_sample_fmt}")
+        debug "Source bit depth is ${source_bit_depth}"
+    fi
+
+    target_codec=$(get_target_encoder "${source_codec_type}" "${target_container}" "${should_avoid_loss}")
+
+    # Build FFMPEG command
+    local -a ffmpeg_cmd_flags=()
+    ffmpeg_cmd_flags+=(-v fatal)      # only prompt unrecoverable errors
+    ffmpeg_cmd_flags+=(-y)            # overwrite leftover partial files
+    ffmpeg_cmd_flags+=(-i "${input}") # input file
+    ffmpeg_cmd_flags+=(-vn)           # strip non-audio streams (see footnote #1)
+    formatted_target_codec=${CODEC_NAME_TO_FFMPEG_CODEC_ID[${target_codec}]}
+    ffmpeg_cmd_flags+=(-c:a "${formatted_target_codec}")
+
+    if [[ ${target_codec} == "flac" ]]; then
+        if [[ ${source_codec_type} == "lossy" ]]; then
+            final_bit_depth="${target_repackaging_bit_depth}"
+        else
+            final_bit_depth=$(get_bit_depth "${source_bit_depth}" "${target_max_bit_depth}")
+            if [[ ${final_bit_depth} -gt 24 ]]; then
+                warn "${input} is a ${source_bit_depth} bits file: few players can read such FLAC files, see --max-bit-depth"
+            elif [[ ${source_bit_depth} -gt 24 ]]; then
+                warn "${input} is a ${source_bit_depth} bits file: reduced to ${final_bit_depth} bits"
+            fi
+        fi
+        # sample rate
+        sample_rate=$(get_sample_rate "${source_sample_rate}" "${target_max_sample_rate}")
+        ffmpeg_cmd_flags+=(-ar "${sample_rate}")
+        if [[ ${source_sample_rate} -gt ${sample_rate} ]]; then
+            warn "${input}: sample rate reduced from ${source_sample_rate} to ${sample_rate} Hz, see --max-sample-rate"
+            if [[ ${should_move_files:?} -eq 1 ]]; then
+                warn "${input}: the original will be deleted, because of --move"
+            fi
+        fi
+        # sample fmt
+        sample_fmt=$(get_sample_fmt "${final_bit_depth}")
+        ffmpeg_cmd_flags+=(-sample_fmt "${sample_fmt}")
+
+        # see footnote #4
+        if [[ ${final_bit_depth} -gt 16 ]]; then
+            ffmpeg_cmd_flags+=(-bits_per_raw_sample "${final_bit_depth}")
+        fi
+        if [[ ${final_bit_depth} -gt 24 ]]; then
+            ffmpeg_cmd_flags+=(-strict experimental)
+        fi
+    elif [[ ${target_codec} == "opus" ]]; then
+        source_channels=$(extract_music_file_data "channels")
+        final_bit_rate=$(get_bit_rate "${source_codec_type}" "${source_channels}")
+        ffmpeg_cmd_flags+=(-b:a "${final_bit_rate}")
+        ffmpeg_cmd_flags+=(-vbr on)
+        ffmpeg_cmd_flags+=(-compression_level 10)
+        ffmpeg_cmd_flags+=(-application audio)
+        # libopus refuses other layouts, such as 5.1(side): use the closest one
+        ffmpeg_cmd_flags+=(-af "aformat=channel_layouts=${OPUS_CHANNEL_LAYOUTS}")
+    fi
+
+    ffmpeg_cmd_flags+=("${partial_destination}")
+
+    log "Handling ${input}... "
+    local is_treated_directly=0
+    # if input file similar to output file, copy input to output
+    if [[ ${source_container} == "${target_container}" ]]; then
+        if [[ ${source_codec} == "flac" && ${target_codec} == "flac" ]]; then
+            if [[ ${source_bit_depth} == "${final_bit_depth}" && ${source_sample_rate} == "${sample_rate}" ]]; then
+                is_treated_directly=1
+                debug "Target file would be identical to source."
+            fi
+        elif [[ ${source_codec} == "vorbis" || ${source_codec} == "opus" ]]; then
+            is_treated_directly=1
+        else
+            is_treated_directly=0
+        fi
+    fi
+
+    if [[ ${is_treated_directly} -eq 1 ]]; then
+        if [[ ${is_dry_run:?} -eq 0 ]]; then
+            if ! transfer_file "${input}" "${destination}"; then
+                err "Could not write ${destination}"
+                return 2
+            fi
+        fi
+        debug "Transferred ${input} to ${destination}"
+    else
+        formatted_cmd_parameters=$(printf "%s " "${ffmpeg_cmd_flags[@]}")
+        debug "Ffmpeg command is \`ffmpeg ${formatted_cmd_parameters}\`"
+
+        if [[ ${is_dry_run} -eq 0 ]]; then
+            ffmpeg "${ffmpeg_cmd_flags[@]}" 2> /dev/tty \
+                && mv "${partial_destination}" "${destination}"
+        else
+            true # to mock return code
+        fi
+        case "${?}" in
+            0) debug "Transcoded ${input}" ;;
+            *)
+                rm -f "${partial_destination}"; return 4
+                ;;
+        esac
+        if [[ ${should_move_files} -eq 1 ]]; then
+            if [[ ${is_dry_run} -eq 0 ]]; then
+                rm "${input}"
+            fi
+            debug "Deleted ${destination}"
+        fi
+    fi
+    log "Done !"
+}
+
+################################################################################
 # Does the heavy lifting. Will find and transcode music files to the prescribed
 # codec using specified parameters
 # Parameters
@@ -516,216 +738,21 @@ function main() {
     music_files_skipped_count=0
     # Heavy lifting
     for input in "${MUSIC_FILES[@]}"; do
-        # Compute destination folder
-        destination="${input#"${source}"}"
-        destination="${target}/${destination#/}"
-        destination="${destination%.*}.${target_container}"
-
-        # Transcode to a temporary file, so that an interrupted run never leaves
-        # a truncated file which would pass for a finished one
-        partial_destination="${destination%.*}.part.${target_container}"
-
-        # a.flac and a.mp3 would both be transcoded to the same file
-        if ! claim_destination "${destination}"; then
-            err "Skipped ${input}: ${destination} already exists"
-            ((music_files_skipped_count += 1))
-            continue
-        fi
-
-        destination_folder="$(dirname "${destination}")"
-        check_path_exists_and_is_directory "${destination_folder}"
+        handle_music_file "${input}"
         case "${?}" in
             0) ;;
-            3)
-                err "Path exists but is a file rather than directory"; return 2
-                ;;
-            4)
-                err "Destination path contains forbidden characters"; return 2
-                ;;
+            2) return 2 ;;
+            3) return 3 ;;
+            4) return 4 ;;
             *)
-                err "Unrecognized error"; return 2
+                ((music_files_skipped_count += 1))
+                continue
                 ;;
         esac
-
-        # Analyze existing music file
-        debug "Probing ${input}"
-
-        ffprobe_music_file "${input}"                          # into RAW_MUSIC_FILE_STREAM
-        music_data_to_dictionary "${RAW_MUSIC_FILE_STREAM[@]}" # into DICTIONARY
-        case "${?}" in
-            0) ;;
-            *) return 3 ;;
-        esac
-        # var DICTIONARY is referenced as input_stream_data
-        declare -n "input_stream_data=DICTIONARY"
-
-        # Base info
-        source_container="${input##*.}"
-        if [[ ${source_container} == "opus" ]]; then
-            source_container="ogg" # .opus files are OGG containers
-        fi
-        source_codec=$(extract_music_file_data "codec_name")
-        case "${?}" in
-            0) debug "Source codec is ${source_codec}" ;;
-            *)
-                err "Cannot parse codec of ${input}"; return 3
-                ;;
-        esac
-
-        source_profile=$(extract_music_file_data "profile")
-        if is_one_of "${source_codec}" "${LOSSLESS_CODECS[@]}"; then
-            source_codec_type="lossless"
-        elif [[ ${source_codec} == "dts" && ${source_profile} == "DTS-HD MA"* ]]; then
-            source_codec_type="lossless" # unlike every other DTS profile
-        elif is_one_of "${source_codec}" "${LOSSY_CODECS[@]}"; then
-            source_codec_type="lossy"
-        else
-            err "Codec ${source_codec} could not be profiled."
-            return 3
-        fi
-        debug "${source_codec} is ${source_codec_type}"
-
-        # Sample Rate
-        source_sample_rate=$(extract_music_file_data "sample_rate")
-        case "${?}" in
-            0) debug "Source sample rate is ${source_sample_rate} Hz" ;;
-            *)
-                err "Cannot parse sample rate of ${input}"; return 3
-                ;;
-        esac
-
-        # For lossless codecs, sample format
-        if [[ ${source_codec_type} == "lossless" ]]; then
-            source_sample_fmt=$(extract_music_file_data "sample_fmt")
-            case "${?}" in
-                0) debug "Source sample format is ${source_sample_fmt}" ;;
-                *)
-                    err "Cannot parse sample format of ${input}"; return 3
-                    ;;
-            esac
-            source_bit_depth=$(extract_music_file_data "bits_per_raw_sample")
-            case "${?}" in
-                0) ;;
-                *)
-                    err "Cannot parse bit depth of ${input}"; return 3
-                    ;;
-            esac
-            source_bit_depth=$(get_source_bit_depth "${source_bit_depth}" "${source_sample_fmt}")
-            debug "Source bit depth is ${source_bit_depth}"
-        fi
-
-        target_codec=$(get_target_encoder "${source_codec_type}" "${target_container}" "${should_avoid_loss}")
-
-        # Build FFMPEG command
-        declare -a ffmpeg_cmd_flags
-        ffmpeg_cmd_flags+=(-v fatal)      # only prompt unrecoverable errors
-        ffmpeg_cmd_flags+=(-y)            # overwrite leftover partial files
-        ffmpeg_cmd_flags+=(-i "${input}") # input file
-        ffmpeg_cmd_flags+=(-vn)           # strip non-audio streams (see footnote #1)
-        formatted_target_codec=${CODEC_NAME_TO_FFMPEG_CODEC_ID[${target_codec}]}
-        ffmpeg_cmd_flags+=(-c:a "${formatted_target_codec}")
-
-        if [[ ${target_codec} == "flac" ]]; then
-            if [[ ${source_codec_type} == "lossy" ]]; then
-                final_bit_depth="${target_repackaging_bit_depth}"
-            else
-                final_bit_depth=$(get_bit_depth "${source_bit_depth}" "${target_max_bit_depth}")
-                if [[ ${final_bit_depth} -gt 24 ]]; then
-                    warn "${input} is a ${source_bit_depth} bits file: few players can read such FLAC files, see --max-bit-depth"
-                elif [[ ${source_bit_depth} -gt 24 ]]; then
-                    warn "${input} is a ${source_bit_depth} bits file: reduced to ${final_bit_depth} bits"
-                fi
-            fi
-            # sample rate
-            sample_rate=$(get_sample_rate "${source_sample_rate}" "${target_max_sample_rate}")
-            ffmpeg_cmd_flags+=(-ar "${sample_rate}")
-            if [[ ${source_sample_rate} -gt ${sample_rate} ]]; then
-                warn "${input}: sample rate reduced from ${source_sample_rate} to ${sample_rate} Hz, see --max-sample-rate"
-                if [[ ${should_move_files:?} -eq 1 ]]; then
-                    warn "${input}: the original will be deleted, because of --move"
-                fi
-            fi
-            # sample fmt
-            sample_fmt=$(get_sample_fmt "${final_bit_depth}")
-            ffmpeg_cmd_flags+=(-sample_fmt "${sample_fmt}")
-
-            # see footnote #4
-            if [[ ${final_bit_depth} -gt 16 ]]; then
-                ffmpeg_cmd_flags+=(-bits_per_raw_sample "${final_bit_depth}")
-            fi
-            if [[ ${final_bit_depth} -gt 24 ]]; then
-                ffmpeg_cmd_flags+=(-strict experimental)
-            fi
-        elif [[ ${target_codec} == "opus" ]]; then
-            source_channels=$(extract_music_file_data "channels")
-            final_bit_rate=$(get_bit_rate "${source_codec_type}" "${source_channels}")
-            ffmpeg_cmd_flags+=(-b:a "${final_bit_rate}")
-            ffmpeg_cmd_flags+=(-vbr on)
-            ffmpeg_cmd_flags+=(-compression_level 10)
-            ffmpeg_cmd_flags+=(-application audio)
-            # libopus refuses other layouts, such as 5.1(side): use the closest one
-            ffmpeg_cmd_flags+=(-af "aformat=channel_layouts=${OPUS_CHANNEL_LAYOUTS}")
-        fi
-
-        ffmpeg_cmd_flags+=("${partial_destination}")
-
-        log "Handling ${input}... "
-        local is_treated_directly=0
-        # if input file similar to output file, copy input to output
-        if [[ ${source_container} == "${target_container}" ]]; then
-            if [[ ${source_codec} == "flac" && ${target_codec} == "flac" ]]; then
-                if [[ ${source_bit_depth} == "${final_bit_depth}" && ${source_sample_rate} == "${sample_rate}" ]]; then
-                    is_treated_directly=1
-                    debug "Target file would be identical to source."
-                fi
-            elif [[ ${source_codec} == "vorbis" || ${source_codec} == "opus" ]]; then
-                is_treated_directly=1
-            else
-                is_treated_directly=0
-            fi
-        fi
-
-        if [[ ${is_treated_directly} -eq 1 ]]; then
-            if [[ ${is_dry_run:?} -eq 0 ]]; then
-                if ! transfer_file "${input}" "${destination}"; then
-                    err "Could not write ${destination}"
-                    return 2
-                fi
-            fi
-            debug "Transferred ${input} to ${destination}"
-        else
-            formatted_cmd_parameters=$(printf "%s " "${ffmpeg_cmd_flags[@]}")
-            debug "Ffmpeg command is \`ffmpeg ${formatted_cmd_parameters}\`"
-
-            if [[ ${is_dry_run} -eq 0 ]]; then
-                ffmpeg "${ffmpeg_cmd_flags[@]}" 2> /dev/tty \
-                    && mv "${partial_destination}" "${destination}"
-            else
-                true # to mock return code
-            fi
-            case "${?}" in
-                0) debug "Transcoded ${input}" ;;
-                *)
-                    rm -f "${partial_destination}"; return 4
-                    ;;
-            esac
-            if [[ ${should_move_files} -eq 1 ]]; then
-                if [[ ${is_dry_run} -eq 0 ]]; then
-                    rm "${input}"
-                fi
-                debug "Deleted ${destination}"
-            fi
-        fi
-        log "Done !"
 
         ((music_files_handled_count += 1))
         ratio=$(((100 * music_files_handled_count) / music_files_count))
         log "Handled ${ratio}% of all files (${music_files_handled_count}/${music_files_count})"
-
-        unset ratio
-        unset source_sample_fmt
-        unset source_sample_rate
-        unset ffmpeg_cmd_flags
     done
 
     if [[ ${music_files_skipped_count} -gt 0 ]]; then
